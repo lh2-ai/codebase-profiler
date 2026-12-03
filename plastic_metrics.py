@@ -27,6 +27,7 @@ tested against a stub ``cm``. Dates are read as UTC (the server's zone is not ex
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import logging
 import os
@@ -166,23 +167,88 @@ def identity(owner: str) -> tuple[str, str]:
     return owner, owner if "@" in owner else ""
 
 
-def iter_changesets(conn: PlasticConn, repo: str, timeout: int = 900) -> Iterator[dict[str, Any]]:
-    """Every changeset on every branch, newest first."""
-    rows = []
-    for cid, owner, date, branch, comment in find_records(
-        conn, "changeset", repo, ["changesetid", "owner", "date", "branch", "comment"], timeout=timeout
-    ):
-        try:
-            n = int(cid)
-        except ValueError:
-            continue
-        comment = comment.strip()
-        rows.append({
-            "change": n, "user": owner.strip(), "date": _iso(date), "branch": branch.strip(),
-            "desc": comment, "subject": comment.splitlines()[0] if comment else "",
-        })
-    rows.sort(key=lambda r: -r["change"])
-    yield from rows
+def norm_branch(name: str) -> str:
+    """Plastic reports ``/main/x``; people type ``main/x``. Compare on the leading-slash form."""
+    n = name.strip()
+    return n if n.startswith("/") else "/" + n
+
+
+def list_branches(conn: PlasticConn, repo: str) -> list[str]:
+    return sorted(norm_branch(b[0]) for b in find_records(conn, "branch", repo, ["name"]) if b[0].strip())
+
+
+def resolve_branches(conn: PlasticConn, repo: str, wanted: list[str] | None) -> list[str]:
+    """The branches asked for, each checked against the server (names may contain spaces). Empty = not restricted."""
+    if not wanted:
+        return []
+    have = list_branches(conn, repo)
+    out: list[str] = []
+    for w in wanted:
+        n = norm_branch(w)
+        if n not in have:
+            raise PlasticError(f"branch {w!r} not found in {repo} (have: {', '.join(have[:15]) or 'none'})")
+        if n not in out:
+            out.append(n)
+    return out
+
+
+def _quote(value: str) -> str:
+    if "'" in value:
+        raise PlasticError(f"branch name contains a single quote, which cm cannot filter on: {value!r}")
+    return f"'{value}'"
+
+
+class PathFilter:
+    """Own-code allowlist. No ``include`` means everything; ``exclude`` always wins.
+
+    A pattern without a wildcard is a folder or file prefix (``Assets/Scripts``, not a string prefix); one with
+    ``*`` / ``?`` / ``[`` is an fnmatch glob on the whole workspace-relative path."""
+
+    def __init__(self, include: Any = (), exclude: Any = ()) -> None:
+        self.include = [self._clean(p) for p in include or () if p and p.strip()]
+        self.exclude = [self._clean(p) for p in exclude or () if p and p.strip()]
+
+    @staticmethod
+    def _clean(p: str) -> str:
+        return p.strip().replace("\\", "/").strip("/")
+
+    @staticmethod
+    def _hit(pattern: str, rel: str) -> bool:
+        if any(c in pattern for c in "*?["):
+            return fnmatch.fnmatchcase(rel, pattern) or fnmatch.fnmatchcase(rel, pattern + "/*")
+        return rel == pattern or rel.startswith(pattern + "/")
+
+    def allows(self, rel: str) -> bool:
+        rel = rel.replace("\\", "/").lstrip("/")
+        if any(self._hit(p, rel) for p in self.exclude):
+            return False
+        return not self.include or any(self._hit(p, rel) for p in self.include)
+
+    def active(self) -> bool:
+        return bool(self.include or self.exclude)
+
+    def describe(self) -> dict[str, list[str]]:
+        return {"include": self.include, "exclude": self.exclude}
+
+
+def iter_changesets(conn: PlasticConn, repo: str, timeout: int = 900, branches: list[str] | None = None) -> Iterator[dict[str, Any]]:
+    """Changesets newest first: every branch, or only ``branches`` (already resolved, one query each)."""
+    fields = ["changesetid", "owner", "date", "branch", "comment"]
+    sources = [find_records(conn, "changeset", repo, fields, where=f"branch = {_quote(b)}", timeout=timeout) for b in branches] \
+        if branches else [find_records(conn, "changeset", repo, fields, timeout=timeout)]
+    rows: dict[int, dict[str, Any]] = {}
+    for source in sources:
+        for cid, owner, date, branch, comment in source:
+            try:
+                n = int(cid)
+            except ValueError:
+                continue
+            comment = comment.strip()
+            rows[n] = {
+                "change": n, "user": owner.strip(), "date": _iso(date), "branch": branch.strip(),
+                "desc": comment, "subject": comment.splitlines()[0] if comment else "",
+            }
+    yield from sorted(rows.values(), key=lambda r: -r["change"])
 
 
 def merge_destinations(conn: PlasticConn, repo: str, timeout: int = 900) -> set[int]:
@@ -260,7 +326,7 @@ def main_branch(conn: PlasticConn, repo: str) -> str:
 _DIFF_FIELDS = ["status", "type", "revid", "parentrevid", "path"]
 
 
-def changeset_items(conn: PlasticConn, repo: str, cs: int) -> list[dict[str, Any]]:
+def changeset_items(conn: PlasticConn, repo: str, cs: int, path_filter: "PathFilter | None" = None) -> list[dict[str, Any]]:
     """Items changed by one changeset vs its parent (directories dropped)."""
     fmt = FS.join("{%s}" % f for f in _DIFF_FIELDS) + RS
     out = run_cm(conn, "diff", f"cs:{cs}@{conn.spec(repo)}", f"--format={fmt}", timeout=600, check=False)
@@ -272,7 +338,10 @@ def changeset_items(conn: PlasticConn, repo: str, cs: int) -> list[dict[str, Any
         status, typ, revid, parent, path = (p.strip() for p in parts)
         if typ == "D" or not path:
             continue
-        items.append({"status": status, "type": typ, "revid": revid, "parentrevid": parent, "path": path.lstrip("/\\")})
+        path = path.lstrip("/\\")
+        if path_filter is not None and not path_filter.allows(path):
+            continue
+        items.append({"status": status, "type": typ, "revid": revid, "parentrevid": parent, "path": path})
     return items
 
 
@@ -280,6 +349,7 @@ def export_commits_jsonl(
     conn: PlasticConn, repo: str, out_path: Path, *, changes: list[dict[str, Any]], merges: set[int],
     is_bot: Callable[[str, str], bool], max_commits: int = 0, timeout: int = 1800,
     log: logging.Logger | None = None, write_json: Callable[[Path, Any], None] | None = None,
+    path_filter: "PathFilter | None" = None,
 ) -> tuple[int, list[dict[str, str]]]:
     """Per-changeset file churn as JSONL (same record shape as the Git exporter).
 
@@ -342,7 +412,7 @@ def export_commits_jsonl(
                                    "subject": c["subject"], "kind": "merge"})
             files: list[dict[str, Any]] = []
             if not is_merge and (not capped or i < max_commits):
-                items = changeset_items(conn, repo, c["change"])
+                items = changeset_items(conn, repo, c["change"], path_filter)
                 futures = [(it, pool.submit(count_lines, it)) for it in items if it["status"] != "M"]
                 files = [{"path": it["path"], "additions": 0, "deletions": 0} for it in items if it["status"] == "M"]
                 for it, fut in futures:
@@ -365,6 +435,7 @@ def export_commits_jsonl(
             "Plastic line counts: cm diffmetrics for changed files (changed+added / changed+deleted), cm cat for "
             "added/removed text files, bounded by PLASTIC_LINES_LIMIT / PLASTIC_CAT_MAX_BYTES. Merge changesets "
             "carry no file list (like a Git merge)."
+            + (f" Only paths in the own-code allowlist are counted: {path_filter.describe()}." if path_filter and path_filter.active() else "")
         ),
     }
     if capped or budget["skipped"] or budget["unreadable"]:
@@ -409,10 +480,46 @@ def tree_stats(tree: Path) -> tuple[int, int]:
     return files, size
 
 
+def prune_tree(tree: Path, flt: PathFilter) -> int:
+    """Delete every file in ``tree`` the allowlist rejects (scratch trees only); returns files kept."""
+    kept = 0
+    for dirpath, dirnames, filenames in os.walk(tree, topdown=False):
+        rel_dir = Path(dirpath).relative_to(tree)
+        for name in filenames:
+            if (rel_dir / name).as_posix() == name and name in (".plastic",):
+                continue
+            if flt.allows((rel_dir / name).as_posix()):
+                kept += 1
+            else:
+                Path(dirpath, name).unlink()
+        if dirpath != str(tree) and not os.listdir(dirpath):
+            os.rmdir(dirpath)
+    return kept
+
+
+def filtered_copy(src: Path, dest: Path, flt: PathFilter) -> int:
+    """Copy only allowlisted files of ``src`` into a new ``dest`` (the source is never touched); returns files copied."""
+    if dest.exists():
+        shutil.rmtree(dest, ignore_errors=True)
+    dest.mkdir(parents=True)
+    n = 0
+    for dirpath, dirnames, filenames in os.walk(src):
+        dirnames[:] = [d for d in dirnames if d not in (".plastic", ".plastic4")]
+        for name in filenames:
+            p = Path(dirpath, name)
+            rel = p.relative_to(src).as_posix()
+            if flt.allows(rel):
+                (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dest / rel, follow_symlinks=False)
+                n += 1
+    return n
+
+
 def sync_working_tree(
-    conn: PlasticConn, repo: str, dest: Path, log: logging.Logger | None = None, timeout: int = 3600
+    conn: PlasticConn, repo: str, dest: Path, log: logging.Logger | None = None, timeout: int = 3600,
+    branch: str = "",
 ) -> int:
-    """Download the main branch head into ``dest`` through a throw-away workspace; returns the file count.
+    """Download a branch head (default: the main branch) into ``dest`` through a throw-away workspace; returns the file count.
 
     ``dest`` is scratch (the caller deletes it). The workspace registration is always removed."""
     if dest.exists():
@@ -420,7 +527,7 @@ def sync_working_tree(
     dest.mkdir(parents=True)
     wk = f"datalabs-{uuid.uuid4().hex[:12]}"
     try:
-        branch = main_branch(conn, repo)
+        branch = branch or main_branch(conn, repo)
         if log is not None:
             log.info("plastic %s: downloading %s head into %s (large repositories take a while; "
                      "use a local workspace folder to skip it)", repo, branch, dest)

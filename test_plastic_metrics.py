@@ -26,10 +26,11 @@ a = sys.argv[1:]
 log = os.environ.get("CM_STUB_LOG")
 if log:
     open(log, "a").write(" ".join(a) + "\nHOME=" + os.environ.get("HOME", "") + "\n")
+FEAT = os.environ.get("CM_STUB_FEAT", "/main/feat")
 CS = {  # id: (owner, date, branch, comment)
     0: ("alice@x.io", "2024-01-01T10:00:00", "/main", "initial\nsecond line"),
     1: ("alice@x.io", "2024-01-02T10:00:00", "/main", "edit"),
-    2: ("bob", "2024-01-03T10:00:00", "/main/feat", "feature work"),
+    2: ("bob", "2024-01-03T10:00:00", FEAT, "feature work"),
     3: ("bob", "2024-01-04T10:00:00", "/main", "merge feat"),
     4: ("ci-bot", "2024-01-05T10:00:00", "/main", "remove"),
 }
@@ -51,12 +52,14 @@ if cmd == "find":
         for i, (o, d, b, c) in CS.items():
             if "changesetid = 0" in where and i != 0:
                 continue
+            if "branch = '" in where and b != where.split("branch = '", 1)[1].rstrip("'"):
+                continue
             v = {"changesetid": str(i), "owner": o, "date": d, "branch": b, "comment": c}
             sys.stdout.write(FS.join(v[f] for f in fields) + RS + "\n")
     elif obj == "merge":
         sys.stdout.write("3" + RS + "\n")
     elif obj == "branch":
-        sys.stdout.write("/main" + RS + "\n/main/feat" + RS + "\n")
+        sys.stdout.write("/main" + RS + "\n" + FEAT + RS + "\n")
     sys.exit(0)
 if cmd == "diff":
     n = int(a[1].split(":")[1].split("@")[0])
@@ -80,8 +83,19 @@ if cmd == "workspace":
     if a[1] == "create":
         os.makedirs(a[3], exist_ok=True)
     sys.exit(0)
+if cmd == "switch":
+    ws = next(x for x in a if x.startswith("--workspace=")).split("=", 1)[1]
+    os.makedirs(os.path.join(ws, ".plastic"), exist_ok=True)
+    open(os.path.join(ws, ".plastic", "branch"), "w").write(a[1])
+    sys.exit(0)
 if cmd == "update":
-    open(os.path.join(a[1], "main.py"), "w").write("print(1)\n")
+    br = open(os.path.join(a[1], ".plastic", "branch")).read() if os.path.exists(os.path.join(a[1], ".plastic", "branch")) else ""
+    if "Dev" in br or "feat" in br:
+        for rel, text in (("Assets/Scripts/own.py", "x = 1\ny = 2\n"), ("ThirdParty/vendor.js", "var v = 1;\n")):
+            os.makedirs(os.path.dirname(os.path.join(a[1], rel)), exist_ok=True)
+            open(os.path.join(a[1], rel), "w").write(text)
+    else:
+        open(os.path.join(a[1], "main.py"), "w").write("print(1)\n")
     sys.exit(0)
 sys.exit(0)
 '''
@@ -132,6 +146,62 @@ class TestHistory(PlasticStubCase):
 
     def test_merge_destinations(self) -> None:
         self.assertEqual(pl.merge_destinations(self.conn(), "game"), {3})
+
+
+class TestBranchSelectionAndAllowlist(PlasticStubCase):
+    def test_history_limited_to_a_branch_with_spaces(self) -> None:
+        os.environ["CM_STUB_FEAT"] = "/main/Dev Team"
+        self.addCleanup(os.environ.pop, "CM_STUB_FEAT", None)
+        conn = self.conn()
+        self.assertEqual(pl.list_branches(conn, "game"), ["/main", "/main/Dev Team"])
+        self.assertEqual(pl.resolve_branches(conn, "game", ["main/Dev Team"]), ["/main/Dev Team"])  # leading slash optional
+        self.assertEqual([c["change"] for c in pl.iter_changesets(conn, "game", branches=["/main/Dev Team"])], [2])
+        both = pl.resolve_branches(conn, "game", ["/main", "/main/Dev Team"])
+        self.assertEqual([c["change"] for c in pl.iter_changesets(conn, "game", branches=both)], [4, 3, 2, 1, 0])
+        self.assertEqual(pl.resolve_branches(conn, "game", None), [])
+        with self.assertRaisesRegex(pl.PlasticError, "not found"):
+            pl.resolve_branches(conn, "game", ["/main/nope"])
+        with self.assertRaisesRegex(pl.PlasticError, "single quote"):
+            list(pl.iter_changesets(conn, "game", branches=["/main/it's"]))
+
+    def test_sync_downloads_the_requested_branch_not_main(self) -> None:
+        os.environ["CM_STUB_FEAT"] = "/main/Dev Team"
+        self.addCleanup(os.environ.pop, "CM_STUB_FEAT", None)
+        dest = Path(self.tmp.name, "devtree")
+        pl.sync_working_tree(self.conn(), "game", dest, branch="/main/Dev Team")
+        self.assertTrue((dest / "Assets" / "Scripts" / "own.py").is_file())
+        self.assertFalse((dest / "main.py").exists())
+
+    def test_path_filter(self) -> None:
+        f = pl.PathFilter(["Assets/Scripts", "Game/*.cs"], ["Assets/Scripts/Generated"])
+        self.assertTrue(f.allows("Assets/Scripts/a.cs"))
+        self.assertFalse(f.allows("Assets/Scripts/Generated/x.cs"))
+        self.assertFalse(f.allows("Assets/ScriptsX/a.cs"))  # a folder prefix, not a string prefix
+        self.assertTrue(f.allows("Game/p.cs"))
+        self.assertTrue(pl.PathFilter().allows("anything"))
+        self.assertFalse(pl.PathFilter().active())
+
+    def test_prune_and_filtered_copy(self) -> None:
+        src = Path(self.tmp.name, "wsfilter")
+        for rel in ("Assets/Scripts/a.cs", "ThirdParty/v.js", ".plastic/x"):
+            (src / rel).parent.mkdir(parents=True, exist_ok=True)
+            (src / rel).write_text("1\n")
+        flt = pl.PathFilter(["Assets"])
+        dest = Path(self.tmp.name, "wscopy")
+        self.assertEqual(pl.filtered_copy(src, dest, flt), 1)
+        self.assertTrue((src / "ThirdParty" / "v.js").is_file())  # the source is never modified
+        self.assertEqual(sorted(p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file()), ["Assets/Scripts/a.cs"])
+        self.assertEqual(pl.prune_tree(src, flt), 1)
+        self.assertFalse((src / "ThirdParty").exists())
+
+    def test_churn_counts_only_allowlisted_paths(self) -> None:
+        conn = self.conn()
+        out = Path(self.tmp.name, "own.jsonl")
+        pl.export_commits_jsonl(conn, "game", out, changes=list(pl.iter_changesets(conn, "game")), merges=set(),
+                                is_bot=lambda n, e: False, path_filter=pl.PathFilter(["src"]))
+        recs = {r["sha"]: r for r in map(json.loads, out.read_text().splitlines())}
+        self.assertEqual({f["path"] for f in recs["0"]["files"]}, {"src/a.py"})  # img.png is outside the allowlist
+        self.assertEqual(recs["0"]["additions"], 3)
 
 
 class TestChurn(PlasticStubCase):
@@ -228,7 +298,7 @@ class TestConnectionAndTree(PlasticStubCase):
 
 
 class TestCliEndToEnd(PlasticStubCase):
-    def run_cli(self, *extra: str) -> Path:
+    def run_cli(self, *extra: str, expect: int = 0) -> Path:
         out = Path(tempfile.mkdtemp(dir=self.tmp.name))
         env = {**os.environ, "PLASTIC_PASSWORD": "S3cret!"}
         proc = subprocess.run(
@@ -236,7 +306,7 @@ class TestCliEndToEnd(PlasticStubCase):
              "--plastic-repo", "game", "--output-dir", str(out), "--no-for-check", *extra],
             capture_output=True, text=True, env=env, timeout=300,
         )
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(proc.returncode, expect, proc.stdout + proc.stderr)
         return next(p for p in out.iterdir() if p.is_dir())
 
     def check(self, run: Path) -> dict:
@@ -270,6 +340,37 @@ class TestCliEndToEnd(PlasticStubCase):
         r = self.check(run)
         self.assertEqual(r["primary_language"], "JavaScript")
         self.assertTrue((root / "game" / "x.js").is_file())  # the user's folder is left alone
+
+    def test_branch_and_allowlist_end_to_end(self) -> None:
+        import csv
+        env_before = os.environ.get("CM_STUB_FEAT")
+        os.environ["CM_STUB_FEAT"] = "/main/Dev Team"
+        try:
+            run = self.run_cli("--plastic-branch", "/main/Dev Team", "--plastic-include-path", "Assets/Scripts")
+        finally:
+            os.environ.pop("CM_STUB_FEAT") if env_before is None else os.environ.__setitem__("CM_STUB_FEAT", env_before)
+        r = list(csv.DictReader((run / "summary.csv").open()))[0]
+        self.assertEqual(r["error"], "")
+        self.assertEqual(r["total_commits"], "1")  # only the Dev Team branch's changeset
+        self.assertEqual(r["measured_branch"], "/main/Dev Team")
+        self.assertEqual(r["primary_language"], "Python")  # ThirdParty/vendor.js is outside the allowlist
+        stats = json.loads(next(run.glob("git/*/plastic_stats.json")).read_text())
+        self.assertEqual(stats["path_filter"], {"include": ["Assets/Scripts"], "exclude": []})
+        self.assertEqual(stats["files_in_allowlist"], 1)
+        self.assertEqual(stats["plastic_branches"], ["/main/Dev Team"])
+
+    def test_list_branches(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(Path(ex.__file__)), "--plastic-server", "localhost:8087", "--plastic-repo", "game",
+             "--plastic-list-branches"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("/main/feat", proc.stdout)
+
+    def test_unknown_branch_is_reported(self) -> None:
+        import csv
+        run = self.run_cli("--plastic-branch", "/main/nope", expect=2)  # exit 2 = some repo failed
+        r = list(csv.DictReader((run / "summary.csv").open()))[0]
+        self.assertIn("not found", r["error"])
 
     def test_rejects_mixed_vcs(self) -> None:
         proc = subprocess.run(

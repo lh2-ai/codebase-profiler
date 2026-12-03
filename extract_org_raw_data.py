@@ -2686,6 +2686,9 @@ def build_plastic_targets(
     repos: list[str],
     local_root: str = "",
     local_dirs: list[str] | None = None,
+    branches: list[str] | None = None,
+    include_paths: list[str] | None = None,
+    exclude_paths: list[str] | None = None,
 ) -> list[RepoTarget]:
     """One target per repository: org is the server host, full_name ``<host>/<repo>``."""
     overrides: dict[str, str] = {}
@@ -2711,6 +2714,9 @@ def build_plastic_targets(
                     "server": server, "user": user, "repo": repo,
                     **({"local_root": local_root} if local_root else {}),
                     **({"local_dirs": {repo: overrides[repo]}} if repo in overrides else {}),
+                    **({"branches": list(branches)} if branches else {}),
+                    **({"include_paths": list(include_paths)} if include_paths else {}),
+                    **({"exclude_paths": list(exclude_paths)} if exclude_paths else {}),
                 }},
                 local_path=None,
                 vcs="plastic",
@@ -3234,6 +3240,9 @@ def process_repo(
     is_hg = target.vcs == "hg"
     plastic_conn: plastic_metrics.PlasticConn | None = None
     plastic_repo = ""
+    plastic_branches: list[str] = []
+    plastic_head_branch = ""
+    plastic_filter = plastic_metrics.PathFilter()
     plastic_changes: list[dict[str, Any]] = []
     plastic_merges: list[dict[str, str]] = []
     p4_conn: p4_metrics.P4Conn | None = None
@@ -3338,6 +3347,10 @@ def process_repo(
             elif is_plastic:
                 plastic_repo = str((target.meta.get("plastic") or {}).get("repo") or "")
                 plastic_conn = plastic_connection(target, log)
+                pl_meta = target.meta.get("plastic") or {}
+                plastic_branches = plastic_metrics.resolve_branches(plastic_conn, plastic_repo, pl_meta.get("branches"))
+                plastic_head_branch = plastic_branches[-1] if plastic_branches else plastic_metrics.main_branch(plastic_conn, plastic_repo)
+                plastic_filter = plastic_metrics.PathFilter(pl_meta.get("include_paths"), pl_meta.get("exclude_paths"))
             elif is_svn:
                 svn_url = str((target.meta.get("svn") or {}).get("url") or "")
                 svn_conn = svn_connection(target)
@@ -3359,7 +3372,7 @@ def process_repo(
             row["size_kb"] = ""
             row["default_branch"] = (
                 p4_scope if is_p4 else
-                (plastic_metrics.main_branch(plastic_conn, plastic_repo) if is_plastic else
+                (plastic_head_branch if is_plastic else
                 (svn_info["relative"] if is_svn else
                 (hg_metrics.current_branch(clone_path) if is_hg else
                  run_git(clone_path, "symbolic-ref", "--short", "HEAD").strip())))
@@ -3427,11 +3440,15 @@ def process_repo(
         elif is_plastic:
             assert plastic_conn is not None
             log.info("plastic %s: reading changesets", plastic_repo)
-            plastic_changes = list(plastic_metrics.iter_changesets(plastic_conn, plastic_repo, timeout=GIT_LOG_TIMEOUT_SECONDS))
+            plastic_changes = list(plastic_metrics.iter_changesets(plastic_conn, plastic_repo, timeout=GIT_LOG_TIMEOUT_SECONDS, branches=plastic_branches or None))
             log.info("plastic %s: %s changesets; reading authors and merges", plastic_repo, f"{len(plastic_changes):,}")
             git_stats = plastic_metrics.aggregate_plastic_stats(
                 plastic_conn, plastic_repo, is_bot_author, log, changes=plastic_changes
             )
+            git_stats["plastic_branches"] = plastic_branches or "all"
+            git_stats["plastic_head_branch"] = plastic_head_branch
+            if plastic_filter.active():
+                git_stats["path_filter"] = plastic_filter.describe()
             pl_info = target.meta.get("plastic") or {}
             if pl_info.get("local_root") or pl_info.get("local_dirs"):
                 # the files are already on this machine: measure them in place, download nothing, delete nothing
@@ -3442,10 +3459,25 @@ def process_repo(
                                                 "note": "not compared with the server; update the workspace to the latest changeset first"}
                 log.info("plastic %s: measuring the local workspace %s (%s files); it is not compared with the server head",
                          plastic_repo, clone_path, f"{files_local:,}")
+                if plastic_filter.active():
+                    # never touch the user's workspace: measure an allowlisted copy instead
+                    scratch_tree = clones_dir / f"{slug}-plastic-own"
+                    kept = plastic_metrics.filtered_copy(clone_path, scratch_tree, plastic_filter)
+                    clone_path = scratch_tree
+                    git_stats["tree_source"] = "local workspace (own-code allowlist copy)"
+                    git_stats["files_in_allowlist"] = kept
+                    log.info("plastic %s: own-code allowlist keeps %s of %s files", plastic_repo, f"{kept:,}", f"{files_local:,}")
             else:
-                git_stats["tree_source"] = "downloaded main branch head"
+                git_stats["tree_source"] = f"downloaded head of {plastic_head_branch}"
                 scratch_tree = clone_path
-                plastic_metrics.sync_working_tree(plastic_conn, plastic_repo, clone_path, log)
+                plastic_metrics.sync_working_tree(plastic_conn, plastic_repo, clone_path, log, branch=plastic_head_branch)
+                if plastic_filter.active():
+                    kept = plastic_metrics.prune_tree(clone_path, plastic_filter)
+                    git_stats["files_in_allowlist"] = kept
+                    git_stats["tree_source"] += " (own-code allowlist applied)"
+                    log.info("plastic %s: own-code allowlist keeps %s files", plastic_repo, f"{kept:,}")
+                    if kept == 0:
+                        raise RuntimeError(f"the own-code allowlist {plastic_filter.describe()} matches no file in {plastic_head_branch}")
             write_json(git_dir / "plastic_stats.json", git_stats)
         elif is_svn:
             assert svn_conn is not None
@@ -3544,6 +3576,7 @@ def process_repo(
                 timeout=GIT_LOG_TIMEOUT_SECONDS,
                 log=log,
                 write_json=write_json,
+                path_filter=plastic_filter,
             )
         elif is_svn:
             _, svn_merges = svn_metrics.export_commits_jsonl(
@@ -4384,6 +4417,32 @@ def main() -> int:
         help="Measure this repository from an existing workspace folder (repeatable)",
     )
     parser.add_argument(
+        "--plastic-branch",
+        action="append",
+        default=[],
+        help='Plastic branch to measure, e.g. "/main/Dev Team" (spaces are fine; repeatable; applies to every '
+        "--plastic-repo). History is limited to these branches and the downloaded tree is the head of the last one. "
+        "Default: all branches' history and the main branch head. Use --plastic-list-branches to see the names.",
+    )
+    parser.add_argument(
+        "--plastic-include-path",
+        action="append",
+        default=[],
+        help="Own-code allowlist for Plastic repos: folder/file prefix or glob relative to the workspace root "
+        "(repeatable). Only these paths count towards LOC, languages, tests and per-changeset churn.",
+    )
+    parser.add_argument(
+        "--plastic-exclude-path",
+        action="append",
+        default=[],
+        help="Plastic path or glob to leave out even when allowed (repeatable)",
+    )
+    parser.add_argument(
+        "--plastic-list-branches",
+        action="store_true",
+        help="Print the branches of each --plastic-repo and exit",
+    )
+    parser.add_argument(
         "--svn-url",
         action="append",
         default=[],
@@ -4558,6 +4617,24 @@ def main() -> int:
                 "--plastic-server needs the `cm` command on PATH "
                 "(https://docs.unity.com/en-us/unity-version-control/uvcs-cli/version-control-cli)."
             )
+        if args.plastic_list_branches:
+            if not args.plastic_repo:
+                raise SystemExit("--plastic-list-branches needs at least one --plastic-repo")
+            conn = plastic_metrics.PlasticConn(
+                server=args.plastic_server, user=args.plastic_user, password=os.environ.get("PLASTIC_PASSWORD", ""),
+                workingmode=os.environ.get("PLASTIC_WORKINGMODE", "UPWorkingMode"),
+            )
+            try:
+                plastic_metrics.connect(conn)
+                for repo_name in args.plastic_repo:
+                    print(f"{repo_name}:")
+                    for branch_name in plastic_metrics.list_branches(conn, repo_name.strip().split("@")[0]):
+                        print(f"  {branch_name}")
+            except plastic_metrics.PlasticError as exc:
+                raise SystemExit(f"error: {exc}")
+            finally:
+                plastic_metrics.close(conn)
+            raise SystemExit(0)
     if args.p4_port:
         args.offline = True
         if args.hg:
@@ -4679,7 +4756,8 @@ def main() -> int:
             all_targets = build_svn_targets(args.svn_url, args.svn_user, args.svn_local_root, args.svn_local_dir)
         elif args.plastic_server:
             all_targets = build_plastic_targets(
-                args.plastic_server, args.plastic_user, args.plastic_repo, args.plastic_local_root, args.plastic_local_dir
+                args.plastic_server, args.plastic_user, args.plastic_repo, args.plastic_local_root, args.plastic_local_dir,
+                args.plastic_branch, args.plastic_include_path, args.plastic_exclude_path,
             )
         elif args.p4_port:
             all_targets = build_p4_targets(
