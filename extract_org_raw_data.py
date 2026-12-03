@@ -98,8 +98,6 @@ DEFAULT_CLONE_EXTENDED_TIMEOUT_SECONDS = 1200
 DEFAULT_CLONE_MAX_SECONDS = 4 * 3600
 # Extra whole-pipeline passes at the end of a run over repos that failed with a retryable error.
 DEFAULT_END_RETRY_PASSES = 1
-# Extra whole-pipeline passes at the end of a run over repos that failed with a retryable error.
-DEFAULT_END_RETRY_PASSES = 1
 
 # ── large-repo cost controls ────────────────────────────────────────────────
 # The per-commit file-churn export (commits.jsonl) is the single most expensive
@@ -1791,7 +1789,7 @@ def run_scc(repo: Path) -> dict[str, Any]:
     if not shutil.which("scc"):
         raise RuntimeError("scc not found on PATH")
     proc = subprocess.run(
-        ["scc", "--format", "json", str(repo)],
+        ["scc", "--by-file", "--format", "json", str(repo)],
         capture_output=True,
         text=True,
         timeout=SCC_TIMEOUT_SECONDS,
@@ -1800,7 +1798,7 @@ def run_scc(repo: Path) -> dict[str, Any]:
         raise RuntimeError((proc.stderr or proc.stdout or "scc failed")[-500:])
     data = json.loads(proc.stdout or "[]")
     if not isinstance(data, list):
-        return {"loc": 0, "by_language": {}, "raw": data}
+        return {"loc": 0, "by_language": {}, "test_loc": 0, "source_loc": 0, "raw": data}
     by_lang: dict[str, int] = {}
     loc = 0
     for row in data:
@@ -1808,7 +1806,11 @@ def run_scc(repo: Path) -> dict[str, Any]:
         code = int(row.get("Code") or row.get("code") or 0)
         by_lang[name] = by_lang.get(name, 0) + code
         loc += code
-    return {"loc": loc, "by_language": by_lang, "raw": data}
+    test_loc, source_loc = scc_test_loc_split(data, repo)
+    for row in data:
+        # Per-file rows carry paths; scc.json goes into the metadata-only archive, so keep it to language totals.
+        row["Files"] = []
+    return {"loc": loc, "by_language": by_lang, "test_loc": test_loc, "source_loc": source_loc, "raw": data}
 
 
 def scc_languages_breakdown(scc: dict[str, Any]) -> tuple[str, str]:
@@ -2070,25 +2072,84 @@ def _count_file_lines(path: Path) -> int:
         return 0
 
 
-def test_source_loc_pct(repo: Path) -> float | str:
-    """Static test:source LOC ratio as a percentage (not executed coverage)."""
+# test_source_loc_pct classifier. Kept apart from _path_is_test (which also drives untested_files) so that fixing
+# this metric does not move another column. Folder names are compared lowercased and must match a whole segment.
+TEST_LOC_DIR_NAMES = frozenset(
+    {
+        "test", "tests", "spec", "specs", "__tests__", "__mocks__", "__snapshots__", "testing",
+        "e2e", "cypress", "androidtest", "integration_test", "integration-test", "integration-tests",
+        "integrationtest", "integrationtests", "testdata", "test_data", "test-data",
+    }
+)
+# Matched against the file name with its original case, so `Latest.java` / `Contest.cs` are not tests.
+_TEST_LOC_NAME_RE = re.compile(
+    r"(?:"
+    r"^test_.+\.py$|.+_test\.py$|^conftest\.py$"  # Python
+    r"|.+_test\.go$"  # Go
+    r"|.+_(?:test|spec)\.rb$"  # Ruby
+    r"|.+[.-](?:test|spec)\.[cm]?[jt]sx?$"  # JS / TS: foo.test.ts, foo.spec.js, app.e2e-spec.ts
+    r"|.+(?:Test|Tests|IT|Spec|Suite)\.(?:java|kt|kts|scala|groovy|cs|php|swift|m|mm)$"  # FooTest.java, FooTests.cs
+    r"|^Test[A-Z0-9_].*\.(?:java|kt|scala|groovy|cs|php)$"  # JUnit 3 style TestFoo.java
+    r"|.+_test\.dart$"  # Dart / Flutter
+    r"|.+_(?:test|unittest)\.(?:c|cc|cpp|cxx)$|^test_.+\.(?:c|cc|cpp|cxx)$"  # C / C++
+    r"|.+\.feature$"  # Gherkin specifications are test code
+    r")"
+)
+
+
+def _is_test_loc_path(relative: str) -> bool:
+    """True when a repo-relative path is test code, for test_source_loc_pct."""
+    parts = relative.replace("\\", "/").split("/")
+    if any(part.lower() in TEST_LOC_DIR_NAMES for part in parts[:-1]):
+        return True
+    return bool(_TEST_LOC_NAME_RE.match(parts[-1]))
+
+
+# scc languages that are data, documentation or config rather than program code. They are in `loc`, but a test
+# folder full of JSON fixtures (or a docs tree) would otherwise swing test_source_loc_pct either way.
+NON_CODE_SCC_LANGUAGES = frozenset(
+    {
+        "Plain Text", "Text", "JSON", "JSONL", "JSONC", "JSON5", "YAML", "CloudFormation (YAML)", "CloudFormation (JSON)",
+        "Markdown", "MDX", "XML", "XML Schema", "SVG", "CSV", "TSV", "License", "Docker ignore", "gitignore",
+        "Ignore", "ReStructuredText", "AsciiDoc", "Textile", "Org", "Properties File", "TOML", "INI", "Patch", "DOT",
+        "Jupyter", "Happy",
+    }
+)
+
+
+def scc_test_loc_split(raw: Any, repo: Path) -> tuple[int, int]:
+    """(test, non-test) scc code lines from `scc --by-file` JSON, program-code languages only."""
     test_loc = 0
     source_loc = 0
-    for root, dirs, files in os.walk(repo):
-        dirs[:] = [directory for directory in dirs if directory not in SKIP_WALK_DIRS]
-        for filename in files:
-            path = Path(root) / filename
-            if path.suffix.lower() not in CODE_LOC_EXTENSIONS:
-                continue
-            relative = path.relative_to(repo).as_posix()
-            lines = _count_file_lines(path)
-            if _path_is_test(relative):
-                test_loc += lines
+    if not isinstance(raw, list):
+        return 0, 0
+    for language in raw:
+        if str(language.get("Name") or "") in NON_CODE_SCC_LANGUAGES:
+            continue
+        for entry in language.get("Files") or []:
+            code = int(entry.get("Code") or 0)
+            location = str(entry.get("Location") or entry.get("Filename") or "")
+            try:
+                relative = Path(location).resolve().relative_to(repo.resolve()).as_posix()
+            except ValueError:
+                relative = location
+            if _is_test_loc_path(relative):
+                test_loc += code
             else:
-                source_loc += lines
-    if source_loc <= 0:
+                source_loc += code
+    return test_loc, source_loc
+
+
+def test_source_loc_pct(scc: dict[str, Any]) -> float | str:
+    """Test code as a share of program code, 0-100: test / (test + source) scc code lines. Not executed coverage.
+
+    Same scc pass as `loc`, minus data/doc/config languages (NON_CODE_SCC_LANGUAGES); scc.json keeps the exact
+    test_loc and source_loc behind the percentage.
+    """
+    code = int(scc.get("test_loc") or 0) + int(scc.get("source_loc") or 0)
+    if code <= 0:
         return ""
-    return round(100.0 * test_loc / source_loc, 1)
+    return round(100.0 * int(scc.get("test_loc") or 0) / code, 1)
 
 
 def _read_text_head(path: Path, limit: int = 12_000) -> str:
@@ -3600,7 +3661,7 @@ def process_repo(
         row["has_tests"] = detect_tests(clone_path)
         row["has_test_runner"] = detect_test_runner(clone_path)
         row["has_ci_cd"] = detect_ci_cd(clone_path)
-        row["test_source_loc_pct"] = test_source_loc_pct(clone_path)
+        row["test_source_loc_pct"] = test_source_loc_pct(scc)
         row["has_library_code"] = detect_library_code(clone_path)
         path_pcts = path_bucket_loc_pcts(clone_path)
         row["open_source_loc_pct"] = path_pcts["open_source_loc_pct"]
@@ -4970,7 +5031,11 @@ def main() -> int:
                 "Presence of test-runner config files or test SDK references."
             ),
             "test_source_loc_pct": (
-                "Static test:source line ratio percentage; not executed coverage."
+                "Test code as a share of program code, 0-100: test / (test + source) scc code lines, "
+                "excluding data/doc/config files (JSON, YAML, Markdown, XML, text...); exact counts in scc.json. "
+                "Test code = files under test/tests/spec/__tests__/e2e/cypress/androidTest/testdata-style "
+                "folders or named like tests (FooTest.java, foo_test.go, foo.spec.ts, *.feature). "
+                "Static; not executed coverage."
             ),
             "has_library_code": (
                 "Library folders or publishable package/class-library manifests."
