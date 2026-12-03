@@ -442,8 +442,9 @@ class P4AuthAndEndToEndTests(unittest.TestCase):
         self.assertEqual(set(rows), {"main", "rel"})
         main, rel = rows["main"], rows["rel"]
         self.assertEqual((main["error"], rel["error"]), ("", ""))
-        self.assertEqual((main["total_commits"], main["merged_prs"]), ("6", "0"))
-        self.assertEqual((rel["total_commits"], rel["merged_prs"]), ("1", "1"))
+        # Perforce has no PR platform: merged_prs stays blank and integrations go to local_merges
+        self.assertEqual((main["total_commits"], main["merged_prs"], main["local_merges"]), ("6", "", "0"))
+        self.assertEqual((rel["total_commits"], rel["merged_prs"], rel["local_merges"]), ("1", "", "1"))
         self.assertEqual(main["measured_branch"], "//depot/main/...")
         self.assertEqual(main["primary_language"], "Python")
         self.assertEqual(main["duplicate_pct"], "")  # changelist numbers are server-local

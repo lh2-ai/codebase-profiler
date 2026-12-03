@@ -179,6 +179,10 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(out["docstring_coverage_pct"], 50.0)
 
 
+# The grammar name tree-sitter-language-pack uses for C# (it was "c_sharp" in older packs).
+CS = cm.EXT_LANG[".cs"]
+
+
 class GrammarFailureTests(StructureTests):
     """A grammar that cannot load must never turn into a silent undercount."""
 
@@ -201,26 +205,26 @@ class GrammarFailureTests(StructureTests):
 
     def test_failed_grammar_blanks_counts_and_names_the_gap(self):
         def flaky(lang):
-            if lang == "c_sharp":
+            if lang == CS:
                 raise RuntimeError("Download error")
             return self.real(lang)
         files = {f"a{i}.cs": "class A { void M() {} }\n" for i in range(20)}
         files["b.py"] = "def f():\n    pass\n"
         out = self.run_with(flaky, files)
-        self.assertEqual(out["structure_parse_gaps"], "c_sharp:20 files")
+        self.assertEqual(out["structure_parse_gaps"], f"{CS}:20 files")
         self.assertEqual(out["function_count"], "")   # unmeasured, not 1
         self.assertEqual(out["class_count"], "")
         self.assertNotEqual(out["untested_files_pct"], "")  # parser-free metrics survive
 
     def test_small_gap_keeps_counts_but_is_reported(self):
         def flaky(lang):
-            if lang == "c_sharp":
+            if lang == CS:
                 raise RuntimeError("Download error")
             return self.real(lang)
         files = {f"m{i}.py": "def f():\n    pass\n" for i in range(40)}
         files["x.cs"] = "class A { void M() {} }\n"
         out = self.run_with(flaky, files)
-        self.assertEqual(out["structure_parse_gaps"], "c_sharp:1 files")
+        self.assertEqual(out["structure_parse_gaps"], f"{CS}:1 files")
         self.assertEqual(out["function_count"], 40)
 
     def test_transient_failure_is_retried(self):
