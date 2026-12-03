@@ -214,6 +214,21 @@ def _num(value) -> int:
         return 0
 
 
+def _repo_dir(run_dir: Path, row: dict) -> Path | None:
+    """git/<slug> for a summary row. Platform runs name the folder ``org__[subgroup__]repo`` (see
+    ``process_repo``); local runs use the bare repo name."""
+    org, sub, repo = (row.get(k) or "" for k in ("org", "subgroup", "repo"))
+    names = [repo, f"{org}__{repo}"]
+    if sub:
+        names.append("__".join([org, *sub.split("/"), repo]))
+    for name in names:
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", name)
+        for candidate in (name, safe):
+            if (run_dir / "git" / candidate).is_dir():
+                return run_dir / "git" / candidate
+    return None
+
+
 def verify_run(path: Path, key: str = "", challenge: str = "") -> dict:
     """Returns ``{"problems": [...], "flags": [...], "repos": n}``. Problems are hard failures (tampering or damage);
     flags are patterns worth asking about (generated-looking history)."""
@@ -256,7 +271,11 @@ def verify_run(path: Path, key: str = "", challenge: str = "") -> dict:
             problems.append("summary.csv is missing or empty")
         for row in rows:
             repo = row.get("repo", "")
-            d = run_dir / "git" / repo
+            if row.get("error"):
+                continue  # the extraction itself failed; there is nothing to cross-check
+            d = _repo_dir(run_dir, row)
+            if d is None:
+                d = run_dir / "git" / repo
             if not d.is_dir():
                 problems.append(f"{repo}: no git/ folder")
                 continue
@@ -275,16 +294,21 @@ def verify_run(path: Path, key: str = "", challenge: str = "") -> dict:
                 problems.append(f"{repo}: scc.json language lines do not add up to its total")
             for stat_key, col in (("total_commits", "total_commits"), ("first_commit", "first_commit"),
                                   ("last_commit", "last_commit_date"), ("span_days", "span_days")):
-                if str(stats.get(stat_key)) != str(row.get(col)):
+                got = "" if stats.get(stat_key) is None else str(stats.get(stat_key))  # empty repos have no dates
+                if got != str(row.get(col) or ""):
                     problems.append(f"{repo}: summary {col}={row.get(col)} != git_stats {stats.get(stat_key)}")
             if hashes is None:
                 flags.append(f"{repo}: no commit_hashes.txt.gz (run had a single repo or --no-dedup)")
                 hashes = [c["sha"] for c in commits]
-            elif len(hashes) != _num(row.get("total_commits")) or len(set(hashes)) != len(hashes):
-                problems.append(f"{repo}: commit_hashes.txt.gz does not match total_commits / has duplicates")
+            elif len(hashes) < _num(row.get("total_commits")) or len(set(hashes)) != len(hashes):
+                # the hash file covers every ref, total_commits only the measured branch, so it may be larger
+                problems.append(f"{repo}: commit_hashes.txt.gz has fewer hashes than total_commits / has duplicates")
             if commits and not {c["sha"] for c in commits} <= set(hashes):
                 problems.append(f"{repo}: commits.jsonl has hashes that are not in commit_hashes.txt.gz")
-            if sum(a.get("commits", 0) for a in stats.get("authors", [])) != stats.get("total_commits"):
+            authors = stats.get("authors", [])
+            author_sum = sum(a.get("commits", 0) for a in authors)
+            # git_stats.json lists only the top 50 authors, so a full list must add up exactly, a capped one may not exceed
+            if (len(authors) < 50 and author_sum != stats.get("total_commits")) or author_sum > (stats.get("total_commits") or 0):
                 problems.append(f"{repo}: author commit counts do not add up to total_commits")
 
             facts_path = d / REPO_FILE
@@ -295,8 +319,8 @@ def verify_run(path: Path, key: str = "", challenge: str = "") -> dict:
             if facts.get("error"):
                 flags.append(f"{repo}: integrity facts incomplete: {facts['error']}")
                 continue
-            if facts.get("commits") != len(hashes):
-                problems.append(f"{repo}: repo has {facts.get('commits')} commits, hash file lists {len(hashes)}")
+            if facts.get("commits", 0) > len(hashes):
+                problems.append(f"{repo}: repo has {facts.get('commits')} commits, hash file lists only {len(hashes)}")
             if facts.get("head_commit") and facts["head_commit"] not in set(hashes):
                 problems.append(f"{repo}: measured HEAD commit is not in commit_hashes.txt.gz")
             if facts.get("commit_hashes_sha256") and (d / "commit_hashes.txt.gz").exists() and hashlib.sha256(
