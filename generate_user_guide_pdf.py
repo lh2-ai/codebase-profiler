@@ -95,7 +95,7 @@ def build_pdf() -> None:
         "The tool creates a summary spreadsheet and a zip file of repository metadata. "
         "It does not store full source code in the output."
     )
-    pdf.body("Tool download: https://github.com/lh2-tech/codebase-profiler")
+    pdf.body("Tool download: https://github.com/lh2-ai/codebase-profiler")
 
     pdf.section_title("Before you start: pick your workflow")
     pdf.body("There are two ways to use the tool. Choose ONE path below. You do not need both.")
@@ -136,7 +136,7 @@ def build_pdf() -> None:
     pdf.body("Mac example:")
     pdf.code_line("cd ~/Documents")
     pdf.sub_title("2C. Download the tool")
-    pdf.code_line("git clone https://github.com/lh2-tech/codebase-profiler.git")
+    pdf.code_line("git clone https://github.com/lh2-ai/codebase-profiler.git")
     pdf.sub_title("2D. Open the tool folder (important)")
     pdf.body("After cloning, you must go inside the new codebase-profiler folder:")
     pdf.body("Windows:")
@@ -296,7 +296,7 @@ def build_pdf() -> None:
         pdf.bullet(f"[ ] {item}")
 
     pdf.ln(3)
-    pdf.body("Support: https://github.com/lh2-tech/codebase-profiler")
+    pdf.body("Support: https://github.com/lh2-ai/codebase-profiler")
     pdf.body("LH2: https://www.lh2.ai")
 
     pdf.output(str(OUTPUT))
