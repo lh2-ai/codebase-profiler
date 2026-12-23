@@ -810,128 +810,267 @@ def page() -> str:
 <style>
   /* LH2 AI Labs look: near-monochrome, hairlines, mono eyebrows, pill buttons.
      Tokens mirror lh2.ai (see ../design/lh2-dashboard-design-system.md). */
-  :root {
-    color-scheme: dark light;
-    --bg:#000; --surface:#212121; --surface-2:#282828;
-    --border:rgba(255,255,255,.16); --border-strong:rgba(255,255,255,.3);
-    --text:#fff; --muted:#a1a1a1; --dim:#737373;
-    --accent:#f2c14b; --accent-soft:rgba(242,193,75,.12); --accent-fg:#000;
-    --btn:#fff; --btn-fg:#000; --link:#fff; --glow:rgba(255,255,255,.22);
-    --danger:#ff6b6b; --danger-soft:rgba(255,107,107,.25); --good:#57c98a; --warn:#f2c14b;
-    --code-bg:#161616; --log-bg:#0a0a0a; --log-fg:#57c98a; --th-bg:#282828;
-    --logo-filter:brightness(0) invert(1);
+  :root{
+    color-scheme:dark light;
+    --bg:#000; --panel:#212121; --panel-2:#282828; --line:rgba(255,255,255,.16);
+    --fg:#fff; --muted:#a1a1a1; --dim:#737373;
+    --accent:#f2c14b; --accent-fg:#000; --btn:#fff; --btn-fg:#000;
+    --ok:#57c98a; --warn:#f2c14b; --bad:#ff6b6b; --glow:rgba(255,255,255,.22);
+    --field:rgba(255,255,255,.035); --well:#161616;
     --disp:"Inter","Helvetica Neue",Arial,sans-serif;
     --serif:"Instrument Serif",Georgia,serif;
     --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-    font-family:var(--disp); color:var(--text); background:var(--bg);
+    --r-card:14px; --r-panel:12px; --r-input:8px;
+    --ease:cubic-bezier(.2,.7,.2,1);
+    --pad:28px;
+    --logo-filter:brightness(0) invert(1);
   }
-  @media (prefers-color-scheme:light) {
-    :root {
-      --bg:#fff; --surface:#fff; --surface-2:#f5f5f5;
-      --border:#e5e5e5; --border-strong:#bdbdbd;
-      --text:#0a0a0a; --muted:#5c5c5c; --dim:#737373;
-      --accent:#8a5d00; --accent-soft:#fff6dd; --accent-fg:#fff;
-      --btn:#0a0a0a; --btn-fg:#fff; --link:#0a0a0a; --glow:rgba(0,0,0,.18);
-      --danger:#c62828; --danger-soft:rgba(198,40,40,.2); --good:#1a7f4b; --warn:#8a5d00;
-      --code-bg:#f0f0f0; --log-bg:#fafafa; --log-fg:#1a7f4b; --th-bg:#f0f0f0;
-      --logo-filter:brightness(0);
-    }
+  @media (prefers-color-scheme:light){
+    :root{ --bg:#fff; --panel:#fff; --panel-2:#f5f5f5; --line:#e5e5e5;
+           --fg:#0a0a0a; --muted:#5c5c5c; --dim:#737373;
+           --accent:#8a5d00; --accent-fg:#fff; --btn:#0a0a0a; --btn-fg:#fff;
+           --ok:#1a7f4b; --warn:#8a5d00; --bad:#c62828; --glow:rgba(0,0,0,.18);
+           --field:#fafafa; --well:#f5f5f5;
+           --logo-filter:brightness(0); }
   }
-  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--disp); -webkit-font-smoothing:antialiased; }
-  main { max-width:900px; margin:0 auto; padding:34px 22px 54px; }
-  .brand { display:flex; align-items:center; gap:20px; margin-bottom:8px; padding-bottom:22px; border-bottom:1px solid var(--border); }
-  .brand-logo { height:40px; width:auto; flex-shrink:0; filter:var(--logo-filter); }
-  h1 { margin:0; font-size:26px; font-weight:500; letter-spacing:-.01em; color:var(--text); }
-  .lead { color:var(--muted); margin:8px 0 28px; }
-  .req { color:var(--danger); margin-left:3px; }
-  input.invalid, select.invalid, textarea.invalid { border-color:var(--danger); box-shadow:0 0 0 3px var(--danger-soft); }
-  .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:22px; margin:16px 0; }
-  .card > strong:first-child, .card > span.status { font-family:var(--mono); font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
-  .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:10px; margin-top:12px; }
-  label.choice { border:1px solid var(--border); border-radius:12px; padding:13px; display:block; cursor:pointer; background:transparent; transition:all .2s; }
-  label.choice:hover { border-color:var(--border-strong); }
-  label.choice:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); }
-  .small { font-size:13px; color:var(--muted); display:block; margin-top:5px; font-weight:400; }
-  label.field { display:block; font-family:var(--mono); font-size:10.5px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; margin:16px 0 6px; color:var(--muted); }
-  label.field .small { display:inline; text-transform:none; letter-spacing:0; font-family:var(--disp); }
-  input, select { box-sizing:border-box; width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font:inherit; background:transparent; color:var(--text); min-height:42px; transition:border-color .2s; }
-  input:focus, select:focus, textarea:focus { outline:0; border-color:var(--text); box-shadow:0 0 0 3px var(--glow); }
-  button:focus-visible, a:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
-  input::placeholder, textarea::placeholder { color:var(--dim); }
-  option { background:var(--surface); color:var(--text); }
-  input[type="checkbox"], input[type="radio"] { width:auto; min-height:0; padding:0; margin:0 7px 0 0; vertical-align:middle; accent-color:var(--btn); }
-  .hidden { display:none; }
-  button { border:1px solid var(--btn); border-radius:100px; background:var(--btn); color:var(--btn-fg); font:inherit; font-weight:500; padding:11px 22px; cursor:pointer; margin-top:18px; transition:all .2s; }
-  button:hover:not(:disabled) { box-shadow:0 0 0 4px var(--glow); }
-  button:disabled { background:transparent; border-color:var(--border); color:var(--dim); cursor:not-allowed; }
-  .notice { color:var(--muted); font-size:14px; }
-  .notice code, .paths code { background:var(--code-bg); border:1px solid var(--border); padding:1px 5px; border-radius:3px; font-family:var(--mono); }
-  pre { white-space:pre-wrap; word-break:break-word; background:var(--log-bg); color:var(--log-fg); font-family:var(--mono); font-size:12.5px; border:1px solid var(--border); border-radius:12px; padding:15px; min-height:160px; max-height:420px; overflow:auto; }
-  .status { font-weight:500; } .good { color:var(--good); } .bad { color:var(--danger); }
-  .warning { color:var(--danger); font-weight:600; font-size:14px; margin-top:10px; }
-  .csv-scroll { max-height:560px; overflow:auto; margin-top:12px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
-  .csv-scroll table { margin:0 !important; min-width:max-content; color:var(--text); font-size:13px; }
-  .csv-scroll th { position:sticky; top:0; background:var(--th-bg); color:var(--muted); font-family:var(--mono); font-weight:500; font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; }
-  .csv-scroll td, .csv-scroll th { border-color:var(--border) !important; }
-  .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
-  .actions button { margin-top:0; }
-  button.secondary { background:transparent; color:var(--text); border:1px solid var(--border); padding:9px 18px; font-size:14px; }
-  button.secondary:hover:not(:disabled) { border-color:var(--text); box-shadow:none; }
-  a.button-link { display:inline-block; border-radius:100px; background:transparent; color:var(--text); border:1px solid var(--border); font-weight:500; font-size:14px; padding:9px 18px; text-decoration:none; transition:all .2s; }
-  a.button-link:hover { border-color:var(--text); }
-  a.button-link.disabled { pointer-events:none; opacity:.4; }
-  .paths { font-size:13px; color:var(--muted); margin-top:10px; line-height:1.5; }
-  .paths code { font-size:12px; word-break:break-all; }
-  .form-error { color:var(--danger); font-weight:500; font-size:14px; margin-top:10px; }
-  .run-meta { font-family:var(--mono); font-size:12px; color:var(--muted); margin-top:6px; }
-  .progress-wrap { margin-top:12px; height:6px; background:var(--surface-2); border-radius:100px; overflow:hidden; }
-  #progress-bar { height:100%; width:0%; background:var(--accent); transition:width 1.1s cubic-bezier(.2,.7,.2,1); }
-  #progress-label { font-family:var(--mono); font-size:12px; color:var(--muted); margin-top:6px; }
-  textarea { box-sizing:border-box; width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font:inherit; font-family:var(--mono); font-size:13px; background:transparent; color:var(--text); min-height:88px; resize:vertical; }
-  .inline-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:8px 0 12px; }
-  .inline-actions button { margin-top:0; }
-  .repo-picker { max-height:240px; overflow:auto; border:1px solid var(--border); border-radius:12px; padding:10px; background:transparent; }
-  .repo-option { display:flex; align-items:flex-start; gap:8px; padding:6px 4px; font-size:14px; font-family:var(--mono); }
-  .repo-option input { margin-top:3px; }
-  .picker-empty { color:var(--muted); font-size:14px; padding:8px 4px; }
-  .picker-loading { color:var(--accent); font-size:14px; padding:8px 4px; font-weight:500; }
-  button.is-loading { opacity:.8; cursor:wait; }
-  a { color:var(--link); text-underline-offset:3px; }
-  #toast-tray { position:fixed; top:16px; right:16px; display:flex; flex-direction:column; gap:10px; z-index:9999; max-width:360px; }
-  .toast { background:var(--surface-2); border:1px solid var(--border-strong); border-left-width:4px; border-radius:12px; padding:11px 14px; color:var(--text); font-size:13.5px; line-height:1.45; opacity:0; transform:translateX(12px); transition:opacity .18s ease, transform .18s ease; cursor:pointer; }
-  .toast.show { opacity:1; transform:none; }
-  .toast.error { border-left-color:var(--danger); }
-  .toast.info { border-left-color:var(--accent); }
-  .toast.success { border-left-color:var(--good); }
-  .toast .tt { font-weight:600; margin-bottom:2px; }
-  .token-feedback { font-size:13px; margin-top:5px; min-height:18px; }
-  .success-text { color:var(--good); font-weight:500; }
-  .warning-text { color:var(--warn); font-weight:500; }
-  .info-text { color:var(--muted); font-style:italic; }
-  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
-</style></head><body><div id="toast-tray"></div><main>
+  *{box-sizing:border-box}
+  html,body{max-width:100%;overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:15px/1.55 var(--disp);-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
+  header.brand{padding:18px var(--pad);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    position:sticky;top:0;background:var(--bg);z-index:5}
+  .brand-logo{height:28px;width:auto;flex-shrink:0;filter:var(--logo-filter)}
+  .brand-name{font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--fg);padding-right:16px;
+    border-right:1px solid var(--line);white-space:nowrap}
+  h1{font-size:20px;margin:0;font-weight:500;letter-spacing:-.01em;color:var(--fg)}
+  h1 em{font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.15em}
+  header .sub{color:var(--muted);font-family:var(--mono);font-size:11px;
+    letter-spacing:.06em;text-transform:uppercase}
+  main{max-width:960px;margin:0 auto;padding:28px var(--pad) 64px;min-width:0}
+  @media (max-width:900px){
+    :root{--pad:16px}
+    header.brand{position:static}
+    .brand-name{border-right:0;padding-right:0}
+    .scroll table,.csv-scroll table{min-width:560px}
+    pre{font-size:12px;max-height:44vh}
+  }
+  @media (max-width:420px){ .scroll table,.csv-scroll table{min-width:480px} }
+  @media (prefers-reduced-motion:reduce){ *{transition:none !important} }
+  .lead{color:var(--muted);margin:0 0 24px;max-width:72ch}
+  .req{color:var(--bad);margin-left:3px}
+  input.invalid,select.invalid,textarea.invalid{border-color:var(--bad);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 25%,transparent)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card);padding:22px;margin:16px 0;min-width:0}
+  .card > strong:first-child,.card > span.status{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .card > strong:first-child{display:block;margin:-22px -22px 16px;padding:14px 22px;border-bottom:1px solid var(--line)}
+  .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px;margin-top:12px}
+  label.choice{border:1px solid var(--line);border-radius:var(--r-panel);padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;align-content:start;cursor:pointer;background:transparent;transition:border-color .2s,background .2s}
+  label.choice > .small,label.choice > span{grid-column:2}
+  label.choice:hover{border-color:var(--fg)}
+  label.choice:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .small{font-size:13px;color:var(--muted);display:block;margin-top:5px;font-weight:400}
+  label.field{display:block;font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;margin:16px 0 6px;color:var(--muted)}
+  label.field .small{display:inline;text-transform:none;letter-spacing:0;font-family:var(--disp)}
+  input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-input);font:inherit;background:var(--field);color:var(--fg);min-height:44px;transition:border-color .2s,box-shadow .2s}
+  select{appearance:none;-webkit-appearance:none;padding-right:38px;background-repeat:no-repeat;background-position:right 14px center;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a8a8a' stroke-width='1.6'/%3E%3C/svg%3E")}
+  input[type="password"]{font-family:var(--mono);letter-spacing:.06em}
+  input[type="password"]::placeholder{font-family:var(--disp);letter-spacing:0}
+  input[type="number"]{max-width:140px}
+  input:focus,select:focus,textarea:focus{outline:0;border-color:var(--fg);box-shadow:0 0 0 3px var(--glow)}
+  button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+  input::placeholder,textarea::placeholder{color:var(--dim)}
+  option{background:var(--panel);color:var(--fg)}
+  input[type="checkbox"],input[type="radio"]{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;flex:none;width:18px;height:18px;min-height:0;padding:0;margin:2px 10px 0 0;border:1.5px solid var(--muted);background:transparent;cursor:pointer;transition:border-color .15s,background .15s}
+  input[type="radio"]{border-radius:50%}
+  input[type="checkbox"]{border-radius:5px}
+  input[type="radio"]::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent-fg);transform:scale(0);transition:transform .15s var(--ease)}
+  input[type="checkbox"]::before{content:"";width:11px;height:11px;background:var(--accent-fg);clip-path:polygon(14% 44%,0 65%,45% 100%,100% 18%,82% 4%,42% 66%);transform:scale(0);transition:transform .15s var(--ease)}
+  input[type="checkbox"]:checked,input[type="radio"]:checked{background:var(--accent);border-color:var(--accent)}
+  input[type="checkbox"]:checked::before,input[type="radio"]:checked::before{transform:scale(1)}
+  input[type="checkbox"]:hover,input[type="radio"]:hover{border-color:var(--fg)}
+  .hidden{display:none !important}
+  button{border:1px solid var(--btn);border-radius:100px;background:var(--btn);color:var(--btn-fg);font:inherit;font-weight:500;padding:11px 22px;min-height:46px;cursor:pointer;margin-top:18px;transition:all .2s}
+  button:hover:not(:disabled){box-shadow:0 0 0 4px var(--glow)}
+  button:disabled{background:transparent;border-color:var(--line);color:var(--dim);cursor:not-allowed;opacity:.6}
+  .notice{color:var(--muted);font-size:14px}
+  .notice code,.paths code{background:var(--panel-2);padding:1px 5px;border-radius:3px;font-family:var(--mono);font-size:11.5px}
+  pre{white-space:pre-wrap;word-break:break-word;background:var(--well);color:var(--fg);font-family:var(--mono);font-size:12.5px;border:1px solid var(--line);border-radius:var(--r-panel);padding:18px;min-height:160px;max-height:min(50vh,520px);overflow:auto}
+  .status{font-weight:500}
+  .good{color:var(--ok)}
+  .bad{color:var(--bad)}
+  .pill{display:inline-block;padding:2px 10px;border-radius:100px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .pill.ok{color:var(--ok);border-color:var(--ok)}
+  .pill.bad{color:var(--bad);border-color:var(--bad)}
+  .pill.warn{color:var(--warn);border-color:var(--warn)}
+  .banner{background:var(--panel-2);border:1px solid var(--warn);border-radius:var(--r-panel);padding:12px 16px;font-size:13.5px}
+  .warning{color:var(--bad);font-weight:600;font-size:14px;margin-top:10px}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .csv-scroll{max-height:560px;overflow:auto;-webkit-overflow-scrolling:touch;margin-top:12px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--panel)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:12px 18px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{color:var(--muted);font-family:var(--mono);font-weight:500;font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;white-space:nowrap}
+  tbody tr:hover{background:var(--panel-2)}
+  tr:last-child td{border-bottom:0}
+  .csv-scroll table{margin:0 !important;min-width:max-content;color:var(--fg);font-size:13px}
+  .csv-scroll th{position:sticky;top:0;background:var(--panel-2)}
+  .csv-scroll td,.csv-scroll th{border-color:var(--line) !important}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+  .actions button{margin-top:0}
+  button.secondary,a.button-link{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:100px;padding:8px 16px;font:inherit;font-size:13.5px;font-weight:400;min-height:38px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:all .2s}
+  button.secondary:hover:not(:disabled),a.button-link:hover{border-color:var(--fg);box-shadow:none}
+  a.button-link.disabled{pointer-events:none;opacity:.4}
+  a.button-link.primary{background:var(--btn);color:var(--btn-fg);border-color:var(--btn);font-weight:500}
+  a.button-link.primary:hover{box-shadow:0 0 0 4px var(--glow)}
+  .paths{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5}
+  .paths code{font-size:12px;word-break:break-all}
+  .form-error{color:var(--bad);font-weight:500;font-size:14px;margin-top:10px}
+  .run-meta{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:6px}
+  .progress-wrap{margin-top:12px;height:8px;background:var(--panel-2);border-radius:100px;overflow:hidden}
+  #progress-bar{height:100%;width:0%;background:var(--accent);transition:width 1.1s var(--ease)}
+  #progress-label{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:6px}
+  textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-input);font:inherit;font-family:var(--mono);font-size:13px;background:var(--field);color:var(--fg);min-height:104px;resize:vertical;transition:border-color .2s}
+  .inline-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 12px}
+  .inline-actions button{margin-top:0}
+  .repo-picker{max-height:360px;overflow:auto;padding:6px}
+  .repo-option{display:flex;align-items:center;padding:8px 10px;font-size:13.5px;font-family:var(--mono)}
+  .repo-option input{margin-top:0}
+  .repo-option.hidden{display:none}
+  .picker-empty{color:var(--muted);font-size:14px;padding:10px;margin:0}
+  .picker-loading{color:var(--accent);font-size:14px;padding:10px;margin:0;font-weight:500}
+  button.is-loading{opacity:.8;cursor:wait}
+  a{color:var(--fg);text-underline-offset:3px}
+  #toast-tray{position:fixed;top:16px;right:16px;display:flex;flex-direction:column;gap:10px;z-index:9999;max-width:360px}
+  .toast{background:var(--panel-2);border:1px solid var(--line);border-left-width:4px;border-radius:var(--r-panel);padding:11px 14px;color:var(--fg);font-size:13.5px;line-height:1.45;opacity:0;transform:translateX(12px);transition:opacity .18s ease,transform .18s ease;cursor:pointer}
+  .toast.show{opacity:1;transform:none}
+  .toast.error{border-left-color:var(--bad)}
+  .toast.info{border-left-color:var(--accent)}
+  .toast.success{border-left-color:var(--ok)}
+  .toast .tt{font-weight:600;margin-bottom:2px}
+  .token-feedback{font-size:13px;margin-top:5px}
+  .success-text{color:var(--ok);font-weight:500}
+  .warning-text{color:var(--warn);font-weight:500}
+  .info-text{color:var(--muted);font-style:italic}
+  /* Guided flow: numbered steps, one accent "next action" at a time. */
+  main{counter-reset:step}
+  .step{counter-increment:step;scroll-margin-top:96px;position:relative;padding:24px;transition:border-color .25s,box-shadow .25s}
+  .step-head{display:flex;align-items:center;gap:12px;margin:0 0 18px;font-size:17px;font-weight:600;letter-spacing:-.01em;color:var(--muted);transition:color .25s}
+  .step.done .step-head,.step.current .step-head{color:var(--fg)}
+  .step-title{flex:1;min-width:0}
+  .num{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12.5px;font-weight:500;color:var(--muted);transition:background .25s,border-color .25s,color .25s}
+  .num::before{content:counter(step)}
+  .step.done .num{border-color:var(--ok);color:var(--ok)}
+  .step.done .num::before{content:"✓";font-size:14px}
+  .step.current{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent)}
+  /* Wide screens: the numbers move into a rail beside the cards, joined by a line that turns green as steps finish. */
+  @media (min-width:860px){
+    main{padding-left:calc(var(--pad) + 56px)}
+    .step .num{position:absolute;left:-56px;top:20px;z-index:1}
+    .step::before,.run-bar::before{content:"";position:absolute;left:-41.5px;top:-1px;bottom:-17px;width:1px;background:var(--line);transition:background .25s}
+    #step-source::before{top:20px}
+    #step-analysis::before{bottom:auto;height:22px}
+    .step.done::before{background:color-mix(in srgb,var(--ok) 70%,transparent)}
+    .run-bar{position:relative}
+    .run-bar::before{left:-40.5px;top:-20px;bottom:-8px}
+  }
+  .step.current .num{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+  .step.current .num::before{content:counter(step)}
+  .step-head .status{flex:none;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:100px;padding:3px 10px}
+  .step-head .status.good{color:var(--ok);border-color:var(--ok)}
+  .step-head .status.bad{color:var(--bad);border-color:var(--bad)}
+  .hint{color:var(--muted);font-size:14px;margin:0 0 12px}
+  .hint:empty,.check-status:empty,.token-feedback:empty{display:none}
+  .eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:18px 0 0}
+  .step-head + .choices{margin-top:0}
+  .choice-main{padding:16px 18px}
+  .choices-other{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+  .choices-other label.choice{padding:12px 14px}
+  .choices-other label.choice strong{font-weight:500}
+  .choices-other .small{font-size:12.5px;line-height:1.45}
+  .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .seg-card,.org-row{margin:0;min-height:0;text-align:left;font-weight:400;border-radius:var(--r-panel);background:transparent;color:var(--fg);border:1px solid var(--line)}
+  .seg-card{position:relative;padding:14px 44px 14px 16px;transition:border-color .2s,background .2s}
+  .seg-card strong{display:block;font-weight:600;font-size:15.5px}
+  .seg-card .small{margin-top:3px}
+  .seg-card::after{content:"✓";position:absolute;top:14px;right:14px;width:20px;height:20px;border-radius:50%;display:grid;place-content:center;font-size:11px;font-weight:700;background:var(--accent);color:var(--accent-fg);transform:scale(0);transition:transform .2s var(--ease)}
+  .seg-card[aria-checked="true"]::after{transform:scale(1)}
+  .seg-card:hover:not(:disabled),.org-row:hover:not(:disabled){border-color:var(--fg);box-shadow:none}
+  .seg-card[aria-checked="true"],.org-row[aria-checked="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .input-row{display:flex;gap:10px;align-items:stretch}
+  .input-row > input,.input-row > select{flex:1;min-width:0}
+  .input-row > button{margin-top:0;flex:none;min-height:44px;padding:7px 20px;font-size:14px}
+  @media (max-width:560px){ .seg{grid-template-columns:1fr} .input-row{flex-wrap:wrap} .input-row > button{width:100%;justify-content:center} }
+  .check-status{font-size:13.5px;margin-top:6px}
+  .check-status.ok{color:var(--ok)}
+  .check-status.bad{color:var(--bad)}
+  button.is-next,button.secondary.is-next{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:500}
+  .run-bar{margin:20px 0 4px;padding-bottom:4px}
+  .run-bar .notice{text-align:center;font-size:13px;margin:10px 0 8px}
+  button.cta{width:100%;margin-top:0;min-height:56px;font-size:16.5px;font-weight:600;letter-spacing:-.005em}
+  button.cta:not(.is-next):not(:disabled){background:transparent;color:var(--fg);border-color:var(--line)}
+  .org-list{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow:auto}
+  .org-list.invalid{outline:2px solid var(--bad);outline-offset:4px;border-radius:var(--r-panel)}
+  .org-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;transition:border-color .2s,background .2s}
+  .org-row::before{content:"";flex:none;box-sizing:border-box;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--muted);transition:border-color .15s,border-width .15s}
+  .org-row[aria-checked="true"]::before{border:5px solid var(--accent);background:var(--accent-fg)}
+  .org-row .org-name{font-family:var(--mono);font-size:14px;word-break:break-word}
+  .org-row .small{margin-top:2px}
+  .org-row.org-all{border-style:dashed}
+  .org-row.org-all .org-name{font-family:var(--disp);font-weight:500}
+  .check-choice{margin-bottom:14px}
+  #repo-picker-wrap{border:1px solid var(--line);border-radius:var(--r-panel);overflow:hidden}
+  .picker-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px;border-bottom:1px solid var(--line);background:var(--field)}
+  .picker-bar input{flex:1;min-width:180px}
+  .picker-bar button{margin-top:0}
+  .repo-option{cursor:pointer;border-radius:6px}
+  .repo-option:hover{background:var(--panel-2)}
+  .repo-option .pill{margin-left:8px;font-size:9.5px;padding:1px 7px}
+  .picker-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);background:var(--field);font-size:13px}
+  #repo-picker-wrap + .hint{margin-top:0}
+  .picker-foot .small{margin-top:0}
+  .selection-status{font-weight:500}
+  #repo-picker-wrap:not(.hidden) ~ #repo-empty-hint{display:none}
+  details.help,details.more{margin-top:12px}
+  details > summary{cursor:pointer;color:var(--muted);font-size:13px;width:fit-content;list-style:none;display:flex;align-items:center;gap:9px;padding:2px 0}
+  details > summary::-webkit-details-marker{display:none}
+  details > summary::before{content:"";flex:none;width:6px;height:6px;margin-left:2px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s var(--ease)}
+  details[open] > summary::before{transform:rotate(45deg) translate(-2px,-2px)}
+  details[open] > summary{color:var(--fg)}
+  details > summary:hover{color:var(--fg)}
+  details.more > summary{color:var(--fg)}
+  details .notice{margin:8px 0 0}
+  [hidden]{display:none!important}
+</style></head><body><div id="toast-tray"></div>
 <header class="brand">
   <img src="/logo.svg" alt="LH2 AI Labs" class="brand-logo">
-  <div>
-    <h1>Repository <em style="font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.15em">Evidence</em> Extractor</h1>
-    <p class="lead">Creates a metadata archive for later analysis. Source code is analysed locally and is not included in the output zip; commit, pull-request, and issue metadata may be retained.</p>
-  </div>
+  <span class="brand-name">LH2 AI Labs</span>
+  <h1>Repository <em>Evidence</em> Extractor</h1>
+  <span class="sub">metadata archive &middot; local analysis</span>
 </header>
+<main>
+<p class="lead">Creates a metadata archive for later analysis. Source code is analysed locally and is not included in the output zip; commit, pull-request, and issue metadata may be retained.</p>
 __DOCKER_NOTICE__
 <form id="extract-form" method="post" action="/start">
 <input type="hidden" name="csrf_token" value="__CSRF_TOKEN__">
-<div class="card"><strong>Where are the repositories?</strong>
+<section class="card step" id="step-source">
+<h2 class="step-head"><span class="num"></span><span class="step-title">Where are the repositories?</span></h2>
 <div class="choices">
+  <label class="choice choice-main"><input type="radio" name="mode" value="hosted" checked> <strong>Hosted platform</strong><span class="small">GitHub, GitLab or Bitbucket, connected with a read-only token.</span></label>
+</div>
+<p class="eyebrow">Other version-control systems</p>
+<div class="choices choices-other">
   <label class="choice"><input type="radio" name="mode" value="hg"> <strong>Mercurial (local)</strong><span class="small">Local Mercurial (<code>.hg</code>) repositories. Runs entirely offline; needs <code>hg</code>.</span></label>
   <label class="choice"><input type="radio" name="mode" value="p4"> <strong>Perforce (server)</strong><span class="small">Depot paths on a Perforce (Helix Core) server. Read-only; needs <code>p4</code>.</span></label>
   <label class="choice"><input type="radio" name="mode" value="plastic"> <strong>Plastic SCM (server)</strong><span class="small">Repositories on a Plastic SCM / Unity Version Control server. Read-only; needs <code>cm</code> on this computer (not in the Docker image).</span></label>
   <label class="choice"><input type="radio" name="mode" value="svn"> <strong>Subversion (URL)</strong><span class="small">Repository URLs (http, https, svn, svn+ssh, file). Read-only; needs <code>svn</code> on the machine running this UI.</span></label>
-  <label class="choice"><input type="radio" name="mode" value="hosted" checked> <strong>Hosted platform</strong><span class="small">Connect to a GitHub organisation, GitLab group or Bitbucket workspace with a token file.</span></label>
-</div></div>
-<div class="card">
+</div>
+</section>
+<section class="card step" id="step-connect">
+<h2 class="step-head"><span class="num"></span><span class="step-title" id="connect-title">Connect</span></h2>
   <div id="hg-fields" class="hidden">
+    <p class="hint">Put your Mercurial clones in the <code>hg-repos</code> folder, then load them.</p>
     <div class="inline-actions"><button type="button" id="load-hg-repos" class="secondary">Load repositories</button></div>
-    <p class="notice"><strong>Mercurial repositories:</strong> place full Mercurial clones (folders containing <code>.hg</code>) in the mounted hg folder on your computer (default <code>./hg-repos</code>, or the path set by <code>LOCAL_HG_REPOS_DIR</code>). History totals cover every named branch; LOC and file metrics use the checked-out working tree (or the newest open head when the clone has none). Subrepos are not followed.</p>
+    <details class="help"><summary>How this works</summary><p class="notice"><strong>Mercurial repositories:</strong> place full Mercurial clones (folders containing <code>.hg</code>) in the mounted hg folder on your computer (default <code>./hg-repos</code>, or the path set by <code>LOCAL_HG_REPOS_DIR</code>). History totals cover every named branch; LOC and file metrics use the checked-out working tree (or the newest open head when the clone has none). Subrepos are not followed.</p></details>
   </div>
   <div id="svn-fields" class="hidden">
     <label class="field">Repository URL<span class="req">*</span></label><input name="svn_url" id="svn-url" placeholder="https://svn.example.com/repos/project" autocomplete="off" spellcheck="false">
@@ -941,7 +1080,7 @@ __DOCKER_NOTICE__
     <select name="svn_tree_source" id="svn-tree-source"><option value="export">Export the head revision from the repository</option><option value="local">Use working copies I already have on this computer</option></select>
     <p id="svn-local-note" class="notice hidden"><strong>Working copies:</strong> put updated working copies in the folder (default <code>./svn-workingcopies</code>, or <code>DEFAULT_SVN_WORKINGCOPIES_DIR</code>), one per URL named after its path with <code>/</code> as <code>-</code> (<code>https://host/svn/repo/trunk</code> is <code>svn-repo-trunk</code>). Nothing is exported or deleted; a URL with no folder fails. The run warns when the copy is behind the URL or has local modifications.</p>
     <div class="inline-actions"><button type="button" id="load-svn-paths" class="secondary">Load folders</button></div>
-    <p class="notice"><strong>Subversion:</strong> each URL becomes one row. Load folders lists the sub-folders of the URL (trunk, branches, projects) to pick from; with none picked the URL itself is profiled. History is the revisions touching the URL; a directory copy (branch/tag) or an <code>svn:mergeinfo</code> change counts as a merge. For an untrusted HTTPS certificate verify the server, then start the UI with <code>SVN_TRUST_SERVER_CERT=1</code>.</p>
+    <details class="help"><summary>How this works</summary><p class="notice"><strong>Subversion:</strong> each URL becomes one row. Load folders lists the sub-folders of the URL (trunk, branches, projects) to pick from; with none picked the URL itself is profiled. History is the revisions touching the URL; a directory copy (branch/tag) or an <code>svn:mergeinfo</code> change counts as a merge. For an untrusted HTTPS certificate verify the server, then start the UI with <code>SVN_TRUST_SERVER_CERT=1</code>.</p></details>
   </div>
   <div id="plastic-fields" class="hidden">
     <label class="field">Server<span class="req">*</span></label><input name="plastic_server" id="plastic-server" placeholder="plastic.example.com:8087  or  myorg@cloud" autocomplete="off" spellcheck="false">
@@ -951,7 +1090,7 @@ __DOCKER_NOTICE__
     <select name="plastic_tree_source" id="plastic-tree-source"><option value="download">Download the main branch head from the server</option><option value="local">Use workspaces I already have on this computer</option></select>
     <p id="plastic-local-note" class="notice hidden"><strong>Local workspaces:</strong> put the updated workspaces in the workspaces folder (default <code>./plastic-workspaces</code>, or <code>DEFAULT_PLASTIC_WORKSPACES_DIR</code>), one folder per repository named after it. Nothing is downloaded or deleted; a repository with no folder fails. The folder is not compared with the server, so update it to the latest changeset first.</p>
     <div class="inline-actions"><button type="button" id="load-plastic-repos" class="secondary">Load repositories</button></div>
-    <p class="notice"><strong>Plastic SCM:</strong> each repository becomes one row. History is every changeset on every branch; changesets that are the destination of a merge count as merges. The password is never written to disk, logs or the archive, but <code>cm configure</code> briefly shows it on a local command line. Not yet verified against a live server.</p>
+    <details class="help"><summary>How this works</summary><p class="notice"><strong>Plastic SCM:</strong> each repository becomes one row. History is every changeset on every branch; changesets that are the destination of a merge count as merges. The password is never written to disk, logs or the archive, but <code>cm configure</code> briefly shows it on a local command line. Not yet verified against a live server.</p></details>
   </div>
   <div id="p4-fields" class="hidden">
     <label class="field">Server (P4PORT)<span class="req">*</span></label><input name="p4_port" id="p4-port" placeholder="ssl:perforce.example.com:1666" autocomplete="off" spellcheck="false">
@@ -962,53 +1101,113 @@ __DOCKER_NOTICE__
     <select name="p4_tree_source" id="p4-tree-source"><option value="download">Download the head revision from the server</option><option value="local">Use workspaces I already have on this computer</option></select>
     <p id="p4-local-note" class="notice hidden"><strong>Local workspaces:</strong> put the synced folders in the mounted workspaces folder (default <code>./p4-workspaces</code>, or the path set by <code>LOCAL_P4_WORKSPACES_DIR</code>). For <code>//depot/project</code> the folder is looked up as <code>p4-workspaces/project</code>, then <code>p4-workspaces/depot/project</code>. Nothing is downloaded, and nothing is ever deleted from your folders. A path with no folder fails instead of falling back to a download. Run <code>p4 sync</code> first so the folder is at head: the run compares file count and size with the server and warns if they differ.</p>
     <div class="inline-actions"><button type="button" id="load-p4-paths" class="secondary">Load depots</button></div>
-    <p class="notice"><strong>Perforce:</strong> each depot path becomes one repository row. Load the depots to pick top-level folders, or paste paths such as <code>//depot/project</code> below. History is the submitted changelists touching the path; integration changelists count as merges. The password or ticket is never written to disk, logs or the output archive.</p>
+    <details class="help"><summary>How this works</summary><p class="notice"><strong>Perforce:</strong> each depot path becomes one repository row. Load the depots to pick top-level folders, or paste paths such as <code>//depot/project</code> below. History is the submitted changelists touching the path; integration changelists count as merges. The password or ticket is never written to disk, logs or the output archive.</p></details>
   </div>
   <div id="hosted-fields" class="hidden">
-    <label class="field">Platform</label><select id="hosted-platform" name="hosted_platform"><option value="github">GitHub</option><option value="gitlab">GitLab</option><option value="bitbucket">Bitbucket</option></select>
-    <p class="notice">Paste a token below to use it for this run only — it is held in memory and never written to disk, logs, or the output archive. Leave the token box blank to read the credential from the mounted <code>tokens</code> file instead.</p>
-    <div id="github-fields"><label class="field">GitHub token <span class="small">(PRIMARY METHOD)</span></label><input name="github_token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token here (ghp_… / github_pat_…)"><div id="github-token-feedback" class="token-feedback"></div><label class="field">GitHub token key <span class="small">(FALLBACK: only used when the token box above is empty)</span></label><input name="github_token_name" value="data-lh2-github-token" placeholder="Key in the token file"><label class="field">Organisation</label><div class="inline-actions"><button type="button" id="load-github-orgs" class="secondary">Load organisations</button><button type="button" id="load-github-accessible" class="secondary">Load accessible repositories</button></div><select name="github_org" id="github-org-select"><option value="">Choose an organisation (optional if using accessible repos or manual list)</option></select><p class="notice">Organisation listing only shows orgs you belong to. Use <strong>Load accessible repositories</strong> for direct collaborator access, or paste <code>owner/repo</code> names below.</p><label class="choice" style="margin-top:12px;display:flex;align-items:center"><input id="github-accessible" type="checkbox" name="github_accessible"><strong>Analyse every accessible repository</strong><span class="small">Runs against all repos this token can access (owner, collaborator, and org member).</span></label></div>
-    <div id="gitlab-fields" class="hidden"><label class="field">GitLab token <span class="small">(PRIMARY METHOD)</span></label><input name="gitlab_token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token here (glpat-…)"><div id="gitlab-token-feedback" class="token-feedback"></div><label class="field">GitLab token key <span class="small">(FALLBACK: only used when the token box above is empty)</span></label><input name="gitlab_token_name" value="gitlab_token" placeholder="Key in the token file"><label class="field">GitLab host / base URL</label><input name="gitlab_host" id="gitlab-host" value="" placeholder="https://gitlab.com"><p class="notice">Optional. Use a full URL for self-hosted GitLab (for example <code>https://gitlab.example.com</code>). Leave blank for gitlab.com.</p><label class="field">Group</label><div class="inline-actions"><button type="button" id="load-gitlab-groups" class="secondary">Load groups</button><button type="button" id="load-gitlab-accessible" class="secondary">Load all projects</button></div><select name="gitlab_group" id="gitlab-group-select"><option value="">Choose a group (optional if using all projects or manual list)</option></select><p class="notice">Group listing shows groups you belong to. Use <strong>Load all projects</strong> for every project this token can access via membership, or paste <code>group/project</code> paths below.</p><label class="choice" style="margin-top:12px;display:flex;align-items:center"><input id="gitlab-accessible" type="checkbox" name="gitlab_accessible"><strong>Analyse every accessible project</strong><span class="small">Runs against all GitLab projects this token can access (membership).</span></label></div>
-    <div id="bitbucket-fields" class="hidden"><label class="field">Bitbucket token <span class="small">(PRIMARY METHOD)</span></label><input name="bitbucket_token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token here (ATATT… API token, or a workspace / repository access token)"><label class="field">Atlassian email <span class="small">(needed for API tokens; leave blank for workspace / repository access tokens)</span></label><input name="bitbucket_email" type="text" autocomplete="off" spellcheck="false" placeholder="you@example.com"><label class="field">Bitbucket token key <span class="small">(FALLBACK: only used when the token box above is empty)</span></label><input name="bitbucket_token_name" value="bitbucket_token" placeholder="Key in the token file"><label class="field">Bitbucket email key <span class="small">(FALLBACK: clear it to send the file token as a Bearer)</span></label><input name="bitbucket_email_name" value="bitbucket_email" placeholder="Key in the token file"><label class="field">Workspace<span class="req">*</span></label><input name="bitbucket_workspace" id="bitbucket-workspace" value="" placeholder="workspace-slug" autocomplete="off"><div class="inline-actions"><button type="button" id="load-bitbucket-repos" class="secondary">Load repositories</button></div><p class="notice">Bitbucket Cloud cannot list every workspace a token can reach, so enter the workspace slug (the part after <code>bitbucket.org/</code>), then load its repositories to pick a subset or paste <code>workspace/repo</code> paths below. Needs scopes <code>read:repository:bitbucket</code> and <code>read:pullrequest:bitbucket</code>. Git cloning uses <code>x-token-auth</code> automatically.</p></div>
+    <label class="field" id="platform-label">Platform</label>
+    <div class="seg" id="platform-cards" role="radiogroup" aria-labelledby="platform-label">
+      <button type="button" class="seg-card" role="radio" aria-checked="true" data-platform="github"><strong>GitHub</strong><span class="small">Organisations</span></button>
+      <button type="button" class="seg-card" role="radio" aria-checked="false" data-platform="gitlab"><strong>GitLab</strong><span class="small">Groups, incl. self-hosted</span></button>
+      <button type="button" class="seg-card" role="radio" aria-checked="false" data-platform="bitbucket"><strong>Bitbucket</strong><span class="small">Cloud workspaces</span></button>
+    </div>
+    <select id="hosted-platform" name="hosted_platform" hidden><option value="github">GitHub</option><option value="gitlab">GitLab</option><option value="bitbucket">Bitbucket</option></select>
+    <div id="github-fields">
+      <label class="field" for="github-token">GitHub token</label>
+      <div class="input-row"><input name="github_token" id="github-token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token here (ghp_… / github_pat_…)"><button type="button" id="check-github-token" class="secondary">Check token</button></div>
+      <div id="github-token-feedback" class="token-feedback"></div>
+      <div id="github-check-status" class="check-status" role="status"></div>
+      <details class="more"><summary>Use the tokens file instead</summary>
+        <label class="field">GitHub token key <span class="small">(only used when the token box above is empty)</span></label><input name="github_token_name" value="data-lh2-github-token" placeholder="Key in the token file">
+        <p class="notice">Leave the token box blank to read the credential stored under this key in the mounted <code>tokens</code> file, then press <strong>Check token</strong>.</p>
+      </details>
+      <select name="github_org" id="github-org-select" hidden><option value="">Choose an organisation</option></select>
+    </div>
+    <div id="gitlab-fields" class="hidden">
+      <label class="field" for="gitlab-host">GitLab host <span class="small">(optional: leave blank for gitlab.com)</span></label><input name="gitlab_host" id="gitlab-host" value="" placeholder="https://gitlab.com">
+      <label class="field" for="gitlab-token">GitLab token</label>
+      <div class="input-row"><input name="gitlab_token" id="gitlab-token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token here (glpat-…)"><button type="button" id="check-gitlab-token" class="secondary">Check token</button></div>
+      <div id="gitlab-token-feedback" class="token-feedback"></div>
+      <div id="gitlab-check-status" class="check-status" role="status"></div>
+      <details class="more"><summary>Use the tokens file instead</summary>
+        <label class="field">GitLab token key <span class="small">(only used when the token box above is empty)</span></label><input name="gitlab_token_name" value="gitlab_token" placeholder="Key in the token file">
+        <p class="notice">Leave the token box blank to read the credential stored under this key in the mounted <code>tokens</code> file, then press <strong>Check token</strong>.</p>
+      </details>
+      <details class="help"><summary>Self-hosted GitLab</summary><p class="notice">Use a full URL for self-hosted GitLab (for example <code>https://gitlab.example.com</code>). Leave the host blank for gitlab.com.</p></details>
+      <select name="gitlab_group" id="gitlab-group-select" hidden><option value="">Choose a group</option></select>
+    </div>
+    <div id="bitbucket-fields" class="hidden">
+      <label class="field" for="bitbucket-token">Bitbucket token</label><input name="bitbucket_token" id="bitbucket-token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token here (ATATT… API token, or a workspace / repository access token)">
+      <label class="field">Atlassian email <span class="small">(needed for API tokens; leave blank for workspace / repository access tokens)</span></label><input name="bitbucket_email" type="text" autocomplete="off" spellcheck="false" placeholder="you@example.com">
+      <details class="more"><summary>Use the tokens file instead</summary>
+        <label class="field">Bitbucket token key <span class="small">(only used when the token box above is empty)</span></label><input name="bitbucket_token_name" value="bitbucket_token" placeholder="Key in the token file">
+        <label class="field">Bitbucket email key <span class="small">(clear it to send the file token as a Bearer)</span></label><input name="bitbucket_email_name" value="bitbucket_email" placeholder="Key in the token file">
+      </details>
+      <details class="help"><summary>Which token do I need?</summary><p class="notice">Needs scopes <code>read:repository:bitbucket</code> and <code>read:pullrequest:bitbucket</code>. Git cloning uses <code>x-token-auth</code> automatically.</p></details>
+    </div>
+    <p class="notice">A pasted token is used for this run only: it is held in memory and never written to disk, logs, or the output archive.</p>
   </div>
-  <div id="manual-repos-wrap" class="hidden">
-    <label class="field" id="manual-repos-label">Manual repository list</label>
+</section>
+<section class="card step hidden" id="step-target">
+<h2 class="step-head"><span class="num"></span><span class="step-title" id="target-title">Choose an organisation</span></h2>
+  <div id="org-target">
+    <p class="hint" id="org-hint"></p>
+    <div id="org-list" class="org-list" role="radiogroup" aria-labelledby="target-title"></div>
+  </div>
+  <div id="bitbucket-target" class="hidden">
+    <label class="field" for="bitbucket-workspace">Workspace<span class="req">*</span></label>
+    <div class="input-row"><input name="bitbucket_workspace" id="bitbucket-workspace" value="" placeholder="workspace-slug" autocomplete="off"><button type="button" id="load-bitbucket-repos" class="secondary">Load repositories</button></div>
+    <div id="bitbucket-check-status" class="check-status" role="status"></div>
+    <details class="help"><summary>Why do I have to type it?</summary><p class="notice">Bitbucket Cloud cannot list every workspace a token can reach, so enter the workspace slug (the part after <code>bitbucket.org/</code>), then load its repositories to pick a subset or type <code>workspace/repo</code> paths in the next step.</p></details>
+  </div>
+</section>
+<section class="card step" id="step-repos">
+<h2 class="step-head"><span class="num"></span><span class="step-title" id="repo-selection-label">Repositories to include</span></h2>
+  <label class="choice check-choice hidden" id="github-accessible-wrap"><input id="github-accessible" type="checkbox" name="github_accessible"><span><strong>Analyse every accessible repository</strong><span class="small">Skips the selection and runs against all repos this token can access (owner, collaborator, and org member).</span></span></label>
+  <label class="choice check-choice hidden" id="gitlab-accessible-wrap"><input id="gitlab-accessible" type="checkbox" name="gitlab_accessible"><span><strong>Analyse every accessible project</strong><span class="small">Skips the selection and runs against all GitLab projects this token can access (membership).</span></span></label>
+  <div id="repo-picker-wrap" class="hidden">
+    <div class="picker-bar"><input type="search" id="repo-search" placeholder="Search (space = all words)" autocomplete="off" spellcheck="false"><button type="button" id="select-all-repos" class="secondary">Select all</button><button type="button" id="clear-repos" class="secondary">Clear</button></div>
+    <div id="repo-picker" class="repo-picker"><p class="picker-empty">Load repositories to choose which ones to include.</p></div>
+    <div class="picker-foot"><span id="repo-selection-status" class="selection-status" role="status"></span><span class="small" id="repo-search-count"></span></div>
+  </div>
+  <p class="hint" id="repo-empty-hint"></p>
+  <details class="help"><summary>How selection works</summary><p class="notice" id="repo-selection-help">Leave all unchecked to include every repository discovered above (organisation mode). For accessible-repo loads, select the repos you want or use Select all.</p></details>
+  <details class="more hidden" id="manual-repos-wrap"><summary id="manual-repos-label">Manual repository list</summary>
     <textarea name="manual_repos" id="manual-repos" placeholder="owner/repo-one&#10;owner/repo-two"></textarea>
     <p class="notice" id="manual-repos-help">One <code>owner/repo</code> per line. Use this for repos granted by direct invite that do not appear in the organisation picker.</p>
-  </div>
-  <div id="repo-picker-wrap" class="hidden">
-    <label class="field" id="repo-selection-label">Repositories to include</label>
-    <div class="inline-actions"><button type="button" id="select-all-repos" class="secondary">Select all</button><button type="button" id="clear-repos" class="secondary">Clear</button></div>
-    <div id="repo-picker" class="repo-picker"><p class="picker-empty">Load repositories to choose which ones to include.</p></div>
-    <p class="notice" id="repo-selection-help">Leave all unchecked to include every repository discovered above (organisation mode). For accessible-repo loads, select the repos you want or use Select all.</p>
-  </div>
-  <label class="field">Parallel workers</label><input name="workers" type="number" value="4" min="1" max="20">
-  <div id="resume-card" style="margin-top:18px">
-    <label class="field">Resume previous run</label>
-    <select name="resume_run_dir" id="resume-run-dir"><option value="">Start a new run</option></select>
-    <div class="inline-actions"><button type="button" id="refresh-resumable" class="secondary">Refresh resumable runs</button></div>
+  </details>
+</section>
+<section class="card step" id="step-options">
+<h2 class="step-head"><span class="num"></span><span class="step-title">Run options</span></h2>
+  <div id="resume-card">
+    <label class="field" for="resume-run-dir">Resume previous run</label>
+    <div class="input-row"><select name="resume_run_dir" id="resume-run-dir"><option value="">Start a new run</option></select><button type="button" id="refresh-resumable" class="secondary">Refresh</button></div>
     <p class="notice">Interrupted runs save progress after every repository. Pick a run above to continue from where it left off. Repos that fail on a timeout or network error are retried automatically at the end of every run.</p>
   </div>
-  <label class="choice" style="margin-top:18px;display:flex;align-items:center"><input id="llm-enabled" type="checkbox" name="llm_enabled"><strong>Enable LLM analysis</strong><span class="small">Adds codebase description, industry/domain, vibe-code signals, and repository type.</span></label>
+  <label class="field">Parallel workers</label><input name="workers" type="number" value="4" min="1" max="20">
+  <label class="choice check-choice" style="margin-top:18px"><input id="llm-enabled" type="checkbox" name="llm_enabled"><span><strong>Enable LLM analysis</strong><span class="small">Adds codebase description, industry/domain, vibe-code signals, and repository type.</span></span></label>
   <div id="llm-fields" class="hidden"><label class="field">OpenAI API key<span class="req">*</span></label><input name="openai_key" type="password" autocomplete="off" placeholder="sk-..."><p id="offline-llm-warning" class="warning hidden">LLM mode requires an internet connection in offline mode.</p></div>
-  <button id="start">Create output</button>
+</section>
+<div class="run-bar" id="run-bar">
+  <button id="start" class="cta">Analyse codebases</button>
   <p id="form-error" class="form-error hidden"></p>
-  <p class="notice">The browser interface only listens on this computer. Keep this page open while the analysis runs. You can download a partial summary or archive zip while a run is in progress. If something fails, use <strong>Download support logs</strong> and send that zip (it does not include tokens or API keys).</p>
-</div></form>
-<div class="card"><span id="status" class="status">Ready</span><p id="run-meta" class="run-meta hidden"></p><div id="progress-wrap" class="progress-wrap hidden"><div id="progress-bar"></div></div><p id="progress-label" class="progress-label hidden"></p><pre id="log">No analysis has started.</pre>
+  <p class="notice">The browser interface only listens on this computer. Keep this page open while the analysis runs.</p>
+</div>
+</form>
+<section class="card step" id="step-analysis">
+<h2 class="step-head"><span class="num"></span><span class="step-title">Analysis</span><span id="status" class="status">Ready</span></h2>
+<p class="hint" id="analysis-empty">Nothing has run yet. Progress, the log and the downloads appear here once you start.</p>
+<div id="analysis-body" class="hidden">
+<p id="run-meta" class="run-meta hidden"></p><div id="progress-wrap" class="progress-wrap hidden"><div id="progress-bar"></div></div><p id="progress-label" class="progress-label hidden"></p><pre id="log">No analysis has started.</pre>
 <div class="actions" style="margin-top:12px">
-  <a id="download-partial-summary" class="button-link secondary disabled" href="#">Download partial summary</a>
-  <a id="download-partial-zip" class="button-link secondary disabled" href="#">Download partial archive zip</a>
+  <a id="download-partial-summary" class="button-link secondary primary disabled" href="#">Download summary</a>
+  <a id="download-partial-zip" class="button-link secondary primary disabled" href="#">Download archive zip</a>
   <a id="download-live-log" class="button-link secondary disabled" href="#">Download live log</a>
   <a id="download-support-logs" class="button-link secondary disabled" href="#">Download support logs</a>
 </div>
-<p class="notice"><strong>Download live log</strong> saves the full log of the current run as it is right now, while it is still running. <strong>Download support logs</strong> bundles it with the UI log for sending to support. Support logs are written under <code>outputs/raw-extracts/support-logs/</code> and each run’s <code>logs/</code> folder.</p>
+<details class="help"><summary>About the downloads</summary><p class="notice">The summary and archive zip can be downloaded while a run is still in progress; they update after each repository. <strong>Download live log</strong> saves the full log of the current run as it is right now. If something fails, use <strong>Download support logs</strong> and send that zip (it does not include tokens or API keys). Support logs are written under <code>outputs/raw-extracts/support-logs/</code> and each run’s <code>logs/</code> folder.</p></details>
 </div>
+</section>
 <div id="results" class="card hidden"><strong>Results</strong>
-<div class="actions">
-  <a id="download-summary" class="button-link secondary" href="#">Download summary</a>
-  <a id="download-zip" class="button-link secondary" href="#">Download archive zip</a>
-</div>
 <p id="artifact-paths" class="paths hidden"></p>
 <div class="csv-scroll"><div id="csv-preview" class="notice">Loading summary…</div></div></div>
 <script>
@@ -1016,6 +1215,142 @@ const FORM_STORAGE_KEY='extract-ui-form-v8';
 const DEFAULT_TOKENS_FILE='__DEFAULT_TOKENS_FILE__';
 const forms = {hg:document.querySelector('#hg-fields'), p4:document.querySelector('#p4-fields'), plastic:document.querySelector('#plastic-fields'), svn:document.querySelector('#svn-fields'), hosted:document.querySelector('#hosted-fields')};
 let savedRepoChecks=new Set();
+// Presentation state for the guided flow. Nothing here is submitted.
+const connected={github:false, gitlab:false, bitbucket:false};
+const accessibleMode={github:false, gitlab:false};
+function orgSelect(platform){ return document.querySelector(platform==='gitlab' ? '#gitlab-group-select' : '#github-org-select'); }
+function setCheckStatus(platform, kind, message){
+  const el=document.querySelector('#'+platform+'-check-status'); if (!el) return;
+  el.className='check-status'+(kind ? ' '+kind : ''); el.textContent=message||'';
+}
+function renderOrgList(){
+  const platform=document.querySelector('#hosted-platform').value;
+  const list=document.querySelector('#org-list');
+  const hint=document.querySelector('#org-hint');
+  list.innerHTML='';
+  if (platform==='bitbucket') { hint.textContent=''; return; }
+  const gitlab=platform==='gitlab';
+  const select=orgSelect(platform);
+  const items=[...select.options].filter(o=>o.value);
+  const add=(title, sub, active, onClick, extraClass)=>{
+    const row=document.createElement('button');
+    row.type='button'; row.className='org-row'+(extraClass ? ' '+extraClass : '');
+    row.setAttribute('role','radio'); row.setAttribute('aria-checked', active ? 'true' : 'false');
+    const text=document.createElement('span');
+    const name=document.createElement('span'); name.className='org-name'; name.textContent=title; text.appendChild(name);
+    if (sub) { const s=document.createElement('span'); s.className='small'; s.textContent=sub; text.appendChild(s); }
+    row.appendChild(text); row.addEventListener('click', onClick); list.appendChild(row);
+  };
+  items.forEach(o=>add(o.textContent, '', !accessibleMode[platform] && select.value===o.value, ()=>chooseOrg(platform, o.value)));
+  add('Everything this token can access',
+    gitlab ? 'Every project the token reaches through membership, in or out of a group.' : 'Every repository the token reaches as owner, collaborator or org member, including direct invites.',
+    accessibleMode[platform], ()=>chooseAccessible(platform), 'org-all');
+  if (!connected[platform]) hint.textContent='Check your token above to list its '+(gitlab ? 'groups' : 'organisations')+'.';
+  else if (!items.length) hint.textContent='This token belongs to no '+(gitlab ? 'group' : 'organisation')+'. Use the option below.';
+  else hint.textContent='';
+}
+function chooseOrg(platform, value){
+  accessibleMode[platform]=false;
+  const box=document.querySelector('#'+platform+'-accessible'); if (box) box.checked=false;
+  const select=orgSelect(platform);
+  select.value=value;
+  select.dispatchEvent(new Event('change', {bubbles:true}));
+  renderOrgList(); updateGuide();
+}
+function chooseAccessible(platform){
+  accessibleMode[platform]=true;
+  const select=orgSelect(platform);
+  select.value='';
+  select.dispatchEvent(new Event('change', {bubbles:true}));
+  renderOrgList(); updateGuide();
+  if (platform==='gitlab') loadAccessibleGitlabProjects(); else loadAccessibleGithubRepos();
+}
+function updateSelectionStatus(mode, platform){
+  const el=document.querySelector('#repo-selection-status'); if (!el) return;
+  const total=document.querySelectorAll('#repo-picker input[name="selected_repos"]').length;
+  const picked=getSelectedRepos().length;
+  const typed=getManualRepos().length;
+  let text='';
+  if (total) {
+    if (picked) text=picked+' of '+total+' selected'+(typed ? ', plus '+typed+' typed below' : '');
+    else if (typed) text='Nothing ticked: only the '+typed+' typed below will be analysed.';
+    else if (mode==='hosted' && platform!=='bitbucket' && accessibleMode[platform]) {
+      const all=document.querySelector('#'+platform+'-accessible')?.checked;
+      text=all ? 'Nothing ticked: everything this token can access will be analysed.' : 'Nothing ticked yet: tick the ones you want, or tick the box above to analyse them all.';
+    }
+    else if (mode==='p4' || mode==='plastic') text='Nothing ticked yet: tick at least one, or type them below.';
+    else if (mode==='svn') text='Nothing ticked: the repository URL itself will be profiled.';
+    else text='Nothing ticked: all '+total+' will be analysed.';
+  }
+  el.textContent=text;
+}
+// Works out the single next action and marks it; never disables or hides a path that works today.
+function updateGuide(){
+  const mode=document.querySelector('input[name=mode]:checked').value;
+  const platform=document.querySelector('#hosted-platform').value;
+  const hosted=mode==='hosted';
+  const orgPlatform=hosted && platform!=='bitbucket';
+  const val=n=>(document.querySelector('[name='+n+']')?.value||'').trim();
+  const running=!!window.runIsActive;
+  const resume=!!val('resume_run_dir');
+  const pickerShown=!document.querySelector('#repo-picker-wrap').classList.contains('hidden');
+  const picked=getSelectedRepos().length>0;
+  const typed=getManualRepos().length>0;
+  document.querySelector('#step-target').classList.toggle('hidden', !hosted);
+  document.querySelector('#org-target').classList.toggle('hidden', !orgPlatform);
+  document.querySelector('#bitbucket-target').classList.toggle('hidden', !(hosted && platform==='bitbucket'));
+  document.querySelector('#target-title').textContent=platform==='gitlab' ? 'Choose a group' : (platform==='bitbucket' ? 'Enter the workspace' : 'Choose an organisation');
+  document.querySelector('#connect-title').textContent=hosted ? 'Connect your account' : (mode==='hg' ? 'Find the local clones' : 'Connect to the server');
+  // The box is never hidden while ticked, so what is submitted is always visible.
+  ['github','gitlab'].forEach(p=>document.querySelector('#'+p+'-accessible-wrap').classList.toggle('hidden', !(hosted && platform===p && (accessibleMode[p] || document.querySelector('#'+p+'-accessible').checked))));
+  let connectDone=false, targetDone=false, reposDone=false;
+  if (orgPlatform) {
+    const org=orgSelect(platform).value;
+    connectDone=connected[platform];
+    targetDone=!!org || accessibleMode[platform];
+    reposDone=picked || typed || (!!org && pickerShown) || (accessibleMode[platform] && !!document.querySelector('#'+platform+'-accessible')?.checked);
+  } else if (hosted) {
+    connectDone=connected.bitbucket || !!tokenInField('bitbucket');
+    targetDone=!!val('bitbucket_workspace');
+    reposDone=picked || typed || (targetDone && pickerShown);
+  } else if (mode==='hg') { connectDone=pickerShown; reposDone=pickerShown; }
+  else if (mode==='p4') { connectDone=!!val('p4_port') && !!val('p4_user'); reposDone=picked || typed; }
+  else if (mode==='plastic') { connectDone=!!val('plastic_server'); reposDone=picked || typed; }
+  else { connectDone=!!val('svn_url') || typed; reposDone=connectDone; }
+  let next;
+  if (running) next='analysis';
+  else if (resume) next='start';
+  else if (!connectDone) next='connect';
+  else if (hosted && !targetDone) next='target';
+  else if (!reposDone) next='repos';
+  else next='start';
+  const mark=(id, done, current)=>{ const el=document.querySelector('#'+id); el.classList.toggle('done', !!done && !current); el.classList.toggle('current', !!current); };
+  mark('step-source', true, false);
+  mark('step-connect', connectDone, next==='connect');
+  mark('step-target', targetDone, next==='target');
+  mark('step-repos', reposDone, next==='repos');
+  mark('step-options', false, false);
+  mark('step-analysis', !!window.runIsDone, next==='analysis');
+  const nextButton={
+    'check-github-token': next==='connect' && hosted && platform==='github',
+    'check-gitlab-token': next==='connect' && hosted && platform==='gitlab',
+    'load-bitbucket-repos': hosted && platform==='bitbucket' && (next==='target' || (next==='repos' && !pickerShown)),
+    'load-hg-repos': next==='connect' && mode==='hg',
+    'load-p4-paths': next==='repos' && mode==='p4' && !pickerShown,
+    'load-plastic-repos': next==='repos' && mode==='plastic' && !pickerShown,
+    'start': next==='start',
+  };
+  Object.entries(nextButton).forEach(([id, on])=>document.querySelector('#'+id).classList.toggle('is-next', on));
+  document.querySelector('#start').textContent=running ? 'Analysis running…' : (resume ? 'Resume analysis' : 'Analyse codebases');
+  let hint;
+  if (orgPlatform) hint=targetDone ? '' : 'Choose '+(platform==='gitlab' ? 'a group' : 'an organisation')+' above to list what it contains.';
+  else if (hosted) hint='Enter the workspace above and load its repositories.';
+  else if (mode==='hg') hint='Load the repositories above to choose which ones to include.';
+  else if (mode==='svn') hint='Load folders above to pick some, or leave this empty to profile the URL itself.';
+  else hint='Load them above to choose, or type them below.';
+  document.querySelector('#repo-empty-hint').textContent=hint;
+  updateSelectionStatus(mode, platform);
+}
 function updateRepoPickerCopy(){
   const platform=document.querySelector('#hosted-platform').value;
   const mode=document.querySelector('input[name=mode]:checked').value;
@@ -1065,7 +1400,7 @@ function updateRepoPickerCopy(){
 function chooseP4Source(){ const el=document.querySelector('#p4-tree-source'); const note=document.querySelector('#p4-local-note'); if (el && note) note.classList.toggle('hidden', el.value!=='local'); }
 function choosePlasticSource(){ const el=document.querySelector('#plastic-tree-source'); const note=document.querySelector('#plastic-local-note'); if (el && note) note.classList.toggle('hidden', el.value!=='local'); }
 function chooseSvnSource(){ const el=document.querySelector('#svn-tree-source'); const note=document.querySelector('#svn-local-note'); if (el && note) note.classList.toggle('hidden', el.value!=='local'); }
-function choose(){ chooseP4Source(); choosePlasticSource(); chooseSvnSource(); const mode=document.querySelector('input[name=mode]:checked').value; Object.entries(forms).forEach(([k,e])=>e.classList.toggle('hidden', k!==mode)); choosePlatform(); chooseLlm(); updateRepoPickerCopy(); }
+function choose(){ chooseP4Source(); choosePlasticSource(); chooseSvnSource(); const mode=document.querySelector('input[name=mode]:checked').value; Object.entries(forms).forEach(([k,e])=>e.classList.toggle('hidden', k!==mode)); choosePlatform(); chooseLlm(); updateRepoPickerCopy(); const manual=document.querySelector('#manual-repos-wrap'); manual.open=(mode==='p4' || mode==='plastic' || mode==='svn') || !!document.querySelector('#manual-repos').value.trim(); updateGuide(); }
 function choosePlatform(){
   const mode=document.querySelector('input[name=mode]:checked').value;
   const platform=document.querySelector('#hosted-platform').value;
@@ -1075,6 +1410,9 @@ function choosePlatform(){
   document.querySelector('#manual-repos-wrap').classList.toggle('hidden', mode!=='hosted' && mode!=='p4' && mode!=='plastic' && mode!=='svn');
   if (mode!=='hosted' && mode!=='p4' && mode!=='plastic' && mode!=='svn') document.querySelector('#repo-picker-wrap').classList.add('hidden');
   updateRepoPickerCopy();
+  document.querySelectorAll('#platform-cards .seg-card').forEach(card=>card.setAttribute('aria-checked', card.dataset.platform===platform ? 'true' : 'false'));
+  renderOrgList();
+  updateGuide();
 }
 function chooseLlm(){ const enabled=document.querySelector('#llm-enabled').checked; const offline=document.querySelector('input[name=mode]:checked').value!=='hosted'; document.querySelector('#llm-fields').classList.toggle('hidden', !enabled); document.querySelector('#offline-llm-warning').classList.toggle('hidden', !(enabled && offline)); }
 function getSelectedRepos(){ return [...document.querySelectorAll('input[name="selected_repos"]:checked')].map(el=>el.value); }
@@ -1084,17 +1422,37 @@ function getManualRepos(){
   return el.value.split(/\\n+/).map(s=>s.trim()).filter(Boolean);
 }
 function rememberRepoChecks(){ savedRepoChecks=new Set(getSelectedRepos()); }
-function setButtonLoading(button, loading, idleText){
+function setButtonLoading(button, loading, idleText, loadingText){
   if (!button) return;
   if (!button.dataset.idleText) button.dataset.idleText=idleText||button.textContent;
   button.disabled=loading;
-  button.textContent=loading ? 'Loading…' : button.dataset.idleText;
+  button.textContent=loading ? (loadingText||'Loading…') : button.dataset.idleText;
   button.classList.toggle('is-loading', loading);
 }
 function setRepoPickerControlsEnabled(enabled){
   document.querySelector('#select-all-repos').disabled=!enabled;
   document.querySelector('#clear-repos').disabled=!enabled;
+  document.querySelector('#repo-search').disabled=!enabled;
 }
+function applyRepoSearch(){
+  const terms=document.querySelector('#repo-search').value.toLowerCase().split(' ').filter(Boolean);
+  const opts=[...document.querySelectorAll('#repo-picker .repo-option')];
+  let shown=0;
+  opts.forEach(o=>{
+    const t=o.textContent.toLowerCase();
+    const hit=terms.every(w=>t.includes(w));
+    o.classList.toggle('hidden', !hit);
+    if (hit) shown++;
+  });
+  const count=document.querySelector('#repo-search-count');
+  count.textContent=opts.length ? (terms.length ? shown+' of '+opts.length+' shown' : '') : '';
+  const picker=document.querySelector('#repo-picker');
+  let none=picker.querySelector('.picker-nomatch');
+  if (opts.length && !shown) {
+    if (!none) { none=document.createElement('p'); none.className='picker-empty picker-nomatch'; none.textContent='No repositories match this search.'; picker.appendChild(none); }
+  } else if (none) none.remove();
+}
+function visibleRepoBoxes(){ return [...document.querySelectorAll('#repo-picker .repo-option:not(.hidden) input[name="selected_repos"]')]; }
 function showRepoPickerLoading(message){
   const wrap=document.querySelector('#repo-picker-wrap');
   const picker=document.querySelector('#repo-picker');
@@ -1121,10 +1479,14 @@ function renderRepoPicker(items, emptyMessage){
     box.value=item.id;
     if (savedRepoChecks.has(item.id)) box.checked=true;
     const text=document.createElement('span');
-    text.textContent=item.archived ? item.name+' (archived)' : item.name;
+    text.textContent=item.name;
+    if (item.archived) { const tag=document.createElement('span'); tag.className='pill'; tag.textContent='archived'; text.appendChild(tag); }
     label.appendChild(box); label.appendChild(text); picker.appendChild(label);
   });
+  document.querySelector('#repo-search').value='';
+  applyRepoSearch();
   wrap.classList.remove('hidden');
+  updateGuide();
 }
 async function postDiscover(path, extra){
   const body=new URLSearchParams({csrf_token:'__CSRF_TOKEN__', ...extra});
@@ -1153,6 +1515,7 @@ async function loadHgRepos(){
     showFormError(error.message);
   } finally {
     setButtonLoading(button, false);
+    updateGuide();
   }
 }
 async function loadP4Paths(){
@@ -1170,6 +1533,7 @@ async function loadP4Paths(){
     showFormError(error.message);
   } finally {
     setButtonLoading(button, false);
+    updateGuide();
   }
 }
 async function loadSvnPaths(){
@@ -1187,6 +1551,7 @@ async function loadSvnPaths(){
     showFormError(error.message);
   } finally {
     setButtonLoading(button, false);
+    updateGuide();
   }
 }
 async function loadPlasticRepos(){
@@ -1204,13 +1569,14 @@ async function loadPlasticRepos(){
     showFormError(error.message);
   } finally {
     setButtonLoading(button, false);
+    updateGuide();
   }
 }
 async function loadHostedOrgs(){
   showFormError('');
   const platform=document.querySelector('#hosted-platform').value;
-  const button=platform==='github' ? document.querySelector('#load-github-orgs') : document.querySelector('#load-gitlab-groups');
-  const idleText=platform==='github' ? 'Load organisations' : 'Load groups';
+  const button=document.querySelector(platform==='github' ? '#check-github-token' : '#check-gitlab-token');
+  const noun=platform==='github' ? 'organisation' : 'group';
   const extra={
     hosted_platform:platform,
     tokens_file:DEFAULT_TOKENS_FILE,
@@ -1220,15 +1586,21 @@ async function loadHostedOrgs(){
     gitlab_token_name:document.querySelector('[name=gitlab_token_name]').value,
     gitlab_host:document.querySelector('[name=gitlab_host]')?.value||'',
   };
-  setButtonLoading(button, true, idleText);
+  setButtonLoading(button, true, 'Check token', 'Checking…');
+  setCheckStatus(platform, '', '');
   try {
     const payload=await postDiscover('/discover/orgs', extra);
     if (platform==='github') fillSelect(document.querySelector('#github-org-select'), payload.items, 'Choose an organisation');
     else fillSelect(document.querySelector('#gitlab-group-select'), payload.items, 'Choose a group');
     document.querySelector('#repo-picker-wrap').classList.add('hidden');
+    connected[platform]=true; accessibleMode[platform]=!!document.querySelector('#'+platform+'-accessible')?.checked;
+    const count=payload.items.length;
+    setCheckStatus(platform, 'ok', count
+      ? '✓ Token works. '+count+' '+noun+(count===1 ? '' : 's')+' found: choose one below.'
+      : '✓ Token works, but it belongs to no '+noun+'. Choose “Everything this token can access” below.');
     noteFileSource(platform);
-  } catch (error) { resetDiscoveryResults(); showFormError(error.message); toast(error.message, 'error', 'Load failed'); }
-  finally { setButtonLoading(button, false); }
+  } catch (error) { resetDiscoveryResults(); setCheckStatus(platform, 'bad', error.message); showFormError(error.message); toast(error.message, 'error', 'Check failed'); }
+  finally { setButtonLoading(button, false); renderOrgList(); updateGuide(); }
 }
 async function loadHostedRepos(){
   showFormError('');
@@ -1257,27 +1629,33 @@ async function loadHostedRepos(){
     if (!extra.gitlab_group) return;
   }
   showRepoPickerLoading('Loading repositories…');
+  const bitbucketButton=platform==='bitbucket' ? document.querySelector('#load-bitbucket-repos') : null;
+  setButtonLoading(bitbucketButton, true, 'Load repositories');
+  if (platform==='bitbucket') setCheckStatus('bitbucket', '', '');
   try {
     const payload=await postDiscover('/discover/repos', extra);
+    if (platform==='bitbucket') { connected.bitbucket=true; setCheckStatus('bitbucket', 'ok', '✓ '+payload.items.length+' repositor'+(payload.items.length===1 ? 'y' : 'ies')+' found.'); }
     rememberRepoChecks();
     renderRepoPicker(payload.items, platform==='gitlab' ? 'No projects found in this group.' : (platform==='bitbucket' ? 'No repositories found in this workspace.' : 'No repositories found for this selection.'));
     noteFileSource(platform);
   } catch (error) {
     document.querySelector('#repo-picker-wrap').classList.add('hidden');
+    if (platform==='bitbucket') setCheckStatus('bitbucket', 'bad', error.message);
     showFormError(error.message);
     toast(error.message, 'error', 'Load failed');
+  } finally {
+    setButtonLoading(bitbucketButton, false);
+    updateGuide();
   }
 }
 async function loadAccessibleGithubRepos(){
   showFormError('');
-  const button=document.querySelector('#load-github-accessible');
   const extra={
     hosted_platform:'github',
     tokens_file:DEFAULT_TOKENS_FILE,
     github_token:document.querySelector('[name=github_token]')?.value||'',
     github_token_name:document.querySelector('[name=github_token_name]').value,
   };
-  setButtonLoading(button, true, 'Load accessible repositories');
   showRepoPickerLoading('Loading every repository this token can access…');
   try {
     const payload=await postDiscover('/discover/accessible-repos', extra);
@@ -1292,12 +1670,11 @@ async function loadAccessibleGithubRepos(){
     showFormError(error.message);
     toast(error.message, 'error', 'Load failed');
   } finally {
-    setButtonLoading(button, false);
+    updateGuide();
   }
 }
 async function loadAccessibleGitlabProjects(){
   showFormError('');
-  const button=document.querySelector('#load-gitlab-accessible');
   const extra={
     hosted_platform:'gitlab',
     tokens_file:DEFAULT_TOKENS_FILE,
@@ -1305,7 +1682,6 @@ async function loadAccessibleGitlabProjects(){
     gitlab_token_name:document.querySelector('[name=gitlab_token_name]').value,
     gitlab_host:document.querySelector('[name=gitlab_host]')?.value||'',
   };
-  setButtonLoading(button, true, 'Load all projects');
   showRepoPickerLoading('Loading every GitLab project this token can access…');
   try {
     const payload=await postDiscover('/discover/accessible-repos', extra);
@@ -1320,11 +1696,11 @@ async function loadAccessibleGitlabProjects(){
     showFormError(error.message);
     toast(error.message, 'error', 'Load failed');
   } finally {
-    setButtonLoading(button, false);
+    updateGuide();
   }
 }
 function clearInvalid(){ document.querySelectorAll('.invalid').forEach(el=>el.classList.remove('invalid')); }
-function markInvalid(name){ const el=document.querySelector('[name="'+name+'"],#'+name); if (el) el.classList.add('invalid'); }
+function markInvalid(name){ const el=document.querySelector('[name="'+name+'"],#'+name); if (!el) return; el.classList.add('invalid'); const fold=el.closest('details'); if (fold) fold.open=true; }
 function validateForm(){
   clearInvalid();
   const data=readFormSettings();
@@ -1351,7 +1727,7 @@ function validateForm(){
       const hasManual=getManualRepos().length>0;
       const hasAccessible=!!data.github_accessible;
       if (!isResume && !hasOrg && !hasSelected && !hasManual && !hasAccessible) {
-        errors.push(['github-org-select','Choose an organisation, load/select accessible repos, paste a manual list, or enable “Analyse every accessible repository”.']);
+        errors.push(['org-list','Choose an organisation, or choose “Everything this token can access” and tick repositories (or “Analyse every accessible repository”), or type a manual list.']);
       }
     } else if (data.hosted_platform==='bitbucket') {
       const bbToken=(document.querySelector('[name=bitbucket_token]')?.value||'').trim();
@@ -1365,7 +1741,7 @@ function validateForm(){
     } else {
       const glToken=(document.querySelector('[name=gitlab_token]')?.value||'').trim();
       if (!glToken && !data.gitlab_token_name.trim()) errors.push(['gitlab_token','Paste a GitLab token, or enter the token key from your file.']);
-      if (data.gitlab_host.trim() && !/^https?:\/\//i.test(data.gitlab_host.trim())) {
+      if (data.gitlab_host.trim() && !/^https?:\\/\\//i.test(data.gitlab_host.trim())) {
         errors.push(['gitlab-host','GitLab host must be a full URL, for example https://gitlab.example.com']);
       }
       const hasGroup=!!data.gitlab_group.trim();
@@ -1373,7 +1749,7 @@ function validateForm(){
       const hasManual=getManualRepos().length>0;
       const hasAccessible=!!data.gitlab_accessible;
       if (!isResume && !hasGroup && !hasSelected && !hasManual && !hasAccessible) {
-        errors.push(['gitlab-group-select','Choose a group, load/select all projects, paste a manual list, or enable “Analyse every accessible project”.']);
+        errors.push(['org-list','Choose a group, or choose “Everything this token can access” and tick projects (or “Analyse every accessible project”), or type a manual list.']);
       }
     }
   }
@@ -1446,6 +1822,7 @@ function restoreFormSettings(settings){
   if (accessible) accessible.checked=!!settings.github_accessible;
   const gitlabAccessible=document.querySelector('#gitlab-accessible');
   if (gitlabAccessible) gitlabAccessible.checked=!!settings.gitlab_accessible;
+  accessibleMode.github=!!settings.github_accessible; accessibleMode.gitlab=!!settings.gitlab_accessible;
   savedRepoChecks=new Set((settings.selected_repos||'').split(/\\n+/).filter(Boolean));
   choose();
   if (settings.resume_run_dir) {
@@ -1531,6 +1908,8 @@ function resetDiscoveryResults(){
   const gl=document.querySelector('#gitlab-group-select'); if(gl) fillSelect(gl, [], 'Choose a group');
   const wrap=document.querySelector('#repo-picker-wrap'); if(wrap) wrap.classList.add('hidden');
   const picker=document.querySelector('#repo-picker'); if(picker) picker.innerHTML='<p class="picker-empty">Load repositories to choose which ones to include.</p>';
+  ['github','gitlab','bitbucket'].forEach(p=>{ connected[p]=false; setCheckStatus(p, '', ''); });
+  renderOrgList(); updateGuide();
 }
 // After a successful hosted load/run, tell the user when the file credential was used.
 function noteFileSource(platform){
@@ -1546,15 +1925,25 @@ document.querySelector('#load-svn-paths').addEventListener('click', loadSvnPaths
 document.querySelector('#svn-tree-source').addEventListener('change', chooseSvnSource);
 document.querySelector('#plastic-tree-source').addEventListener('change', choosePlasticSource);
 document.querySelector('#p4-tree-source').addEventListener('change', chooseP4Source);
-document.querySelector('#load-github-orgs').addEventListener('click', loadHostedOrgs);
-document.querySelector('#load-github-accessible').addEventListener('click', loadAccessibleGithubRepos);
-document.querySelector('#load-gitlab-groups').addEventListener('click', loadHostedOrgs);
+document.querySelector('#check-github-token').addEventListener('click', loadHostedOrgs);
+document.querySelector('#check-gitlab-token').addEventListener('click', loadHostedOrgs);
 document.querySelector('#load-bitbucket-repos').addEventListener('click', loadHostedRepos);
-document.querySelector('#load-gitlab-accessible').addEventListener('click', loadAccessibleGitlabProjects);
+document.querySelectorAll('#platform-cards .seg-card').forEach(card=>card.addEventListener('click', ()=>{
+  const select=document.querySelector('#hosted-platform');
+  if (select.value===card.dataset.platform) return;
+  select.value=card.dataset.platform;
+  select.dispatchEvent(new Event('change', {bubbles:true}));
+}));
+// Enter in a credential box runs the check beside it instead of starting the analysis.
+[['github_token', loadHostedOrgs], ['gitlab_token', loadHostedOrgs], ['gitlab_host', loadHostedOrgs], ['bitbucket_workspace', loadHostedRepos]].forEach(([name, run])=>{
+  document.querySelector('[name='+name+']').addEventListener('keydown', e=>{ if (e.key==='Enter') { e.preventDefault(); run(); } });
+});
 document.querySelector('#github-org-select').addEventListener('change', loadHostedRepos);
 document.querySelector('#gitlab-group-select').addEventListener('change', loadHostedRepos);
-document.querySelector('#select-all-repos').addEventListener('click', ()=>document.querySelectorAll('input[name="selected_repos"]').forEach(el=>el.checked=true));
-document.querySelector('#clear-repos').addEventListener('click', ()=>document.querySelectorAll('input[name="selected_repos"]').forEach(el=>el.checked=false));
+document.querySelector('#select-all-repos').addEventListener('click', ()=>{ visibleRepoBoxes().forEach(el=>el.checked=true); updateGuide(); });
+document.querySelector('#clear-repos').addEventListener('click', ()=>{ visibleRepoBoxes().forEach(el=>el.checked=false); updateGuide(); });
+document.querySelector('#repo-search').addEventListener('input', applyRepoSearch);
+document.querySelector('#repo-search').addEventListener('keydown', e=>{ if (e.key==='Enter') { e.preventDefault(); applyRepoSearch(); } });
 document.querySelector('#refresh-resumable').addEventListener('click', loadResumableRuns);
 // Editing a token invalidates any orgs/repos loaded with the previous one.
 // Also provide real-time token format validation feedback.
@@ -1570,8 +1959,8 @@ document.querySelector('#refresh-resumable').addEventListener('click', loadResum
     });
   }
 });
-document.querySelector('#extract-form').addEventListener('input', ()=>{ persistFormSettings(readFormSettings()); clearInvalid(); });
-document.querySelector('#extract-form').addEventListener('change', ()=>persistFormSettings(readFormSettings()));
+document.querySelector('#extract-form').addEventListener('input', ()=>{ persistFormSettings(readFormSettings()); clearInvalid(); updateGuide(); });
+document.querySelector('#extract-form').addEventListener('change', ()=>{ persistFormSettings(readFormSettings()); updateGuide(); });
 document.querySelector('#extract-form').addEventListener('submit', async (event)=>{
   event.preventDefault();
   showFormError('');
@@ -1591,6 +1980,7 @@ document.querySelector('#extract-form').addEventListener('submit', async (event)
     window.loadedSummary=false;
     const startedMode=document.querySelector('input[name=mode]:checked')?.value;
     if (startedMode==='hosted') noteFileSource(document.querySelector('#hosted-platform')?.value);
+    document.querySelector('#step-analysis').scrollIntoView({behavior:'smooth', block:'start'});
   } catch (err) {
     showFormError('Unable to start analysis.'); toast(String(err&&err.message||err), 'error', 'Could not start');
     if (startBtn) startBtn.disabled=false;
@@ -1658,6 +2048,12 @@ async function refresh(){
   }
   document.querySelector('#log').textContent=(data.log||[]).join('\\n') || 'No analysis has started.';
   document.querySelector('#start').disabled=data.running;
+  window.runIsActive=!!data.running;
+  window.runIsDone=!data.running && data.phase==='completed';
+  const hasRun=data.running || data.phase==='completed' || data.phase==='failed' || !!(data.log&&data.log.length) || !!data.run_dir || !!data.summary_path;
+  document.querySelector('#analysis-body').classList.toggle('hidden', !hasRun);
+  document.querySelector('#analysis-empty').classList.toggle('hidden', hasRun);
+  updateGuide();
   showFormError(data.last_error||'');
   const token='csrf_token=__CSRF_TOKEN__';
   const supportEnabled=data.phase==='failed' || data.phase==='completed' || !!(data.log&&data.log.length);
@@ -1687,6 +2083,7 @@ async function refresh(){
     if (canDownloadPartial) {
       partialSummary.href='/download/summary?'+token;
       partialSummary.classList.remove('disabled');
+      partialSummary.textContent=data.running ? 'Download partial summary' : 'Download summary';
     } else {
       partialSummary.href='#';
       partialSummary.classList.add('disabled');
@@ -1697,6 +2094,7 @@ async function refresh(){
     if (canDownloadPartial) {
       partialZip.href='/download/zip?'+token;
       partialZip.classList.remove('disabled');
+      partialZip.textContent=data.running ? 'Download partial archive zip' : 'Download archive zip';
     } else {
       partialZip.href='#';
       partialZip.classList.add('disabled');
@@ -1719,23 +2117,9 @@ async function refresh(){
     if (data.repos_failed>0) parts.push('Some repositories failed even after the automatic retry (not found, no permission, or still timing out). See <strong>failures.json</strong> in the support logs.');
     paths.innerHTML=parts.join('<br>');
     paths.classList.toggle('hidden', parts.length===0);
-    const summaryLink=document.querySelector('#download-summary');
-    const zipLink=document.querySelector('#download-zip');
-    summaryLink.href='/download/summary?'+token;
-    summaryLink.classList.remove('disabled');
-    zipLink.href='/download/zip?'+token;
-    zipLink.classList.remove('disabled');
   } else if (data.phase==='failed') {
     paths.innerHTML='<strong>Run failed.</strong> Download support logs and send that zip for help.' + (data.run_dir ? '<br><strong>Run folder:</strong> <code>'+data.run_dir+'</code><br>You can resume from this folder after fixing the issue.' : '');
     paths.classList.remove('hidden');
-    const summaryLink=document.querySelector('#download-summary');
-    const zipLink=document.querySelector('#download-zip');
-    if (data.summary_path || data.run_dir) {
-      summaryLink.href='/download/summary?'+token;
-      summaryLink.classList.remove('disabled');
-      zipLink.href='/download/zip?'+token;
-      zipLink.classList.remove('disabled');
-    }
   } else {
     paths.classList.add('hidden');
   }
@@ -1744,14 +2128,14 @@ async function refresh(){
     const csv=await fetch('/summary').then(r=>r.json());
     const table=document.createElement('table');
     table.style.cssText='border-collapse:collapse;width:100%;font-size:12px;margin-top:12px';
-    csv.rows.forEach((row,index)=>{ const tr=document.createElement('tr'); row.forEach(cell=>{ const td=document.createElement(index?'td':'th'); td.textContent=cell; td.style.cssText='padding:7px 10px;border:1px solid var(--border);text-align:left;vertical-align:top'; tr.appendChild(td); }); table.appendChild(tr); });
+    csv.rows.forEach((row,index)=>{ const tr=document.createElement('tr'); row.forEach(cell=>{ const td=document.createElement(index?'td':'th'); td.textContent=cell; td.style.cssText='padding:7px 10px;border:1px solid var(--line);text-align:left;vertical-align:top'; tr.appendChild(td); }); table.appendChild(tr); });
     const target=document.querySelector('#csv-preview'); target.textContent=''; target.appendChild(table);
   }
   if (!data.summary_path || data.phase!=='completed') window.loadedSummaryFor=null;
 }
 restoreFormSettings(loadStoredFormSettings());
 choose();
-loadResumableRuns();
+loadResumableRuns().then(updateGuide);
 setInterval(refresh,1200); refresh();
 </script></main></body></html>""".replace("__CSRF_TOKEN__", CSRF_TOKEN).replace(
         "__DOCKER_NOTICE__", docker_notice
