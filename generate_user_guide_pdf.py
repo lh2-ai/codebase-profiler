@@ -97,22 +97,18 @@ def build_pdf() -> None:
     )
     pdf.body("Tool download: https://github.com/lh2-tech/codebase-profiler")
 
-    pdf.section_title("Before you start: pick your workflow")
-    pdf.body("There are two ways to use the tool. Choose ONE path below. You do not need both.")
+    pdf.section_title("Before you start: what you need")
+    pdf.bullet("A Windows or Mac computer where you can install Docker Desktop.")
+    pdf.bullet("Repositories on GitHub, GitLab or Bitbucket Cloud.")
+    pdf.bullet("A read-only access token for that platform (Step 3 explains which one).")
     pdf.ln(1)
-    pdf.branch_title("Workflow A - Hosted platform (GitHub or GitLab)")
     pdf.body(
-        "Use this when repositories live on GitHub or GitLab and you have an access token. "
-        "You will set up a tokens file, then run the app and sign in through the website."
-    )
-    pdf.branch_title("Workflow B - Already cloned here (offline)")
-    pdf.body(
-        "Use this when repositories are already downloaded as full git folders on your computer. "
-        "You do not need GitHub or GitLab tokens for this path. You will point the tool at a "
-        "folder on your computer that contains those clones."
+        "The website walks you through numbered steps and highlights the next button to press "
+        "in yellow. Mercurial, Perforce, Plastic SCM and Subversion are also supported; see "
+        "README.md in the tool folder for those."
     )
 
-    pdf.section_title("Step 1 - Install Docker Desktop (required for everyone)")
+    pdf.section_title("Step 1 - Install Docker Desktop")
     pdf.sub_title("Windows")
     pdf.numbered(1, "Open your web browser and go to https://www.docker.com/products/docker-desktop/")
     pdf.numbered(2, "Download Docker Desktop for Windows and install it.")
@@ -123,7 +119,7 @@ def build_pdf() -> None:
     pdf.numbered(2, "Download Docker Desktop for Mac and install it.")
     pdf.numbered(3, "Open Docker Desktop from Applications and wait until it shows Running.")
 
-    pdf.section_title("Step 2 - Download the tool (required for everyone)")
+    pdf.section_title("Step 2 - Download the tool")
     pdf.sub_title("2A. Open a command window")
     pdf.body("Windows: press the Windows key, type cmd, and open Command Prompt.")
     pdf.body("Mac: press Command + Space, type Terminal, and open Terminal.")
@@ -158,64 +154,40 @@ def build_pdf() -> None:
         "or https://git-scm.com/download/mac (Mac), then repeat this step."
     )
 
-    pdf.add_page()
-    pdf.section_title("Step 3 - Set up YOUR workflow (choose A or B)")
-    pdf.body("Complete only the branch that matches the workflow you chose at the start.")
+    pdf.section_title("Step 3 - Get your access token")
+    pdf.body("Create a token on your platform with read-only access. The tool never writes anything.")
+    pdf.sub_title("GitHub")
+    pdf.bullet("Classic personal access token (starts with ghp_).")
+    pdf.bullet("Scopes: repo and read:org.")
+    pdf.sub_title("GitLab")
+    pdf.bullet("Classic personal access token (starts with glpat-). Fine-grained tokens do not work.")
+    pdf.bullet("Scopes: read_api and read_repository. Your role on the group must be Reporter or higher.")
+    pdf.sub_title("Bitbucket Cloud")
+    pdf.bullet("Atlassian API token (starts with ATATT), or a workspace / repository access token.")
+    pdf.bullet("Scopes: read:repository:bitbucket and read:pullrequest:bitbucket.")
+    pdf.bullet("For an API token you also need your Atlassian account email.")
+    pdf.ln(1)
+    pdf.body(
+        "Keep the token ready to paste into the website in Step 5. A pasted token is held in memory "
+        "for that run only. It is never written to disk, to the logs or to the output zip."
+    )
 
-    pdf.branch_title("Workflow A only - Set up your GitHub / GitLab token")
-    pdf.body("Skip this entire section if you are using Workflow B (offline local clones).")
-    pdf.numbered(1, "Open File Explorer (Windows) or Finder (Mac).")
-    pdf.numbered(2, "Go to the codebase-profiler folder you downloaded in Step 2.")
-    pdf.numbered(3, "Find the file named tokens.example.")
-    pdf.numbered(4, "Make a copy of that file in the same folder.")
-    pdf.numbered(5, "Rename the copy to tokens (remove .example). It must be a file, not a folder.")
-    pdf.numbered(6, "Open tokens with Notepad (Windows) or TextEdit (Mac).")
-    pdf.numbered(7, "Paste your real token values. Example:")
+    pdf.branch_title("Optional - keep the token in a file instead of pasting it")
+    pdf.body("Skip this if you are happy to paste the token each time. Do it before Step 4.")
+    pdf.numbered(1, "In the codebase-profiler folder, create a new folder named secrets.")
+    pdf.numbered(2, "Copy the file tokens.example into the secrets folder.")
+    pdf.numbered(3, "Rename the copy to tokens (remove .example). It must be a file, not a folder.")
+    pdf.numbered(4, "Open secrets/tokens with Notepad (Windows) or TextEdit (Mac).")
+    pdf.numbered(5, "Replace the example values with your real token. Example:")
     pdf.code_line("github-data-token=ghp_YOUR_GITHUB_TOKEN")
-    pdf.code_line("gitlab_token=glpat_YOUR_GITLAB_TOKEN")
-    pdf.numbered(8, "Save and close the file. Do not email or share this file.")
+    pdf.code_line("gitlab_token=glpat-YOUR_GITLAB_TOKEN")
+    pdf.numbered(6, "Save and close the file. Do not email or share this file.")
     pdf.body(
-        "In the website later, the field GitHub token key must match the text before the equals "
-        "sign in this file. If the file says github-data-token=, enter github-data-token in the website."
+        "The text before the equals sign is the token key. In the website you type that key, "
+        "exactly as written here, under Use the tokens file instead."
     )
 
-    pdf.branch_title("Workflow B only - Point the tool at your local repository folder")
-    pdf.body("Skip this entire section if you are using Workflow A (hosted GitHub / GitLab).")
-    pdf.sub_title("3B-1. Prepare the folder that contains your git clones")
-    pdf.body(
-        "Put each repository inside one parent folder as a full clone (not a shallow copy). "
-        "Example layout:"
-    )
-    pdf.code_line("C:\\CustomerRepos\\api-service")
-    pdf.code_line("C:\\CustomerRepos\\web-app")
-    pdf.sub_title("3B-2. Copy the full path to that parent folder")
-    pdf.body("Windows:")
-    pdf.numbered(1, "Open File Explorer.")
-    pdf.numbered(2, "Navigate to the parent folder that contains your repository folders.")
-    pdf.numbered(3, "Click the address bar at the top of the window.")
-    pdf.numbered(4, "Copy the full path (example: C:\\Users\\YourName\\CustomerRepos).")
-    pdf.body("Mac:")
-    pdf.numbered(1, "Open Finder.")
-    pdf.numbered(2, "Open the parent folder that contains your repository folders.")
-    pdf.numbered(3, "Right-click the folder name and choose Get Info.")
-    pdf.numbered(4, "Copy the path shown next to Where.")
-    pdf.sub_title("3B-3. Tell Docker which folder to use")
-    pdf.numbered(1, "In the codebase-profiler folder, find the file .env.example.")
-    pdf.numbered(2, "Copy it and rename the copy to .env (starts with a dot).")
-    pdf.numbered(3, "Open .env in Notepad or TextEdit.")
-    pdf.numbered(4, "Set LOCAL_REPOS_DIR to the path you copied:")
-    pdf.body("Windows example:")
-    pdf.code_line("LOCAL_REPOS_DIR=C:\\Users\\YourName\\CustomerRepos")
-    pdf.body("Mac example:")
-    pdf.code_line("LOCAL_REPOS_DIR=/Users/YourName/CustomerRepos")
-    pdf.numbered(5, "Save and close .env.")
-    pdf.body(
-        "Important: In the website you will type /data/repos (not the Windows or Mac path above). "
-        "Docker maps your folder to /data/repos inside the application."
-    )
-
-    pdf.add_page()
-    pdf.section_title("Step 4 - Start the application (required for everyone)")
+    pdf.section_title("Step 4 - Start the application")
     pdf.body("You must be inside the codebase-profiler folder in your command window.")
     pdf.body("If you are not sure, run:")
     pdf.body("Windows:")
@@ -232,27 +204,50 @@ def build_pdf() -> None:
     pdf.body("To stop later: press Ctrl+C in the command window, then run docker compose down")
 
     pdf.section_title("Step 5 - Run an analysis in the website")
-    pdf.sub_title("Workflow A - Hosted platform")
-    pdf.numbered(1, "Select Hosted platform.")
-    pdf.numbered(2, "Choose GitHub or GitLab.")
-    pdf.numbered(3, "Path to token file: enter /app/tokens")
-    pdf.numbered(4, "Token key: enter the exact name from your tokens file.")
-    pdf.numbered(5, "Click Load organisations or Load groups and wait for Loading to finish.")
-    pdf.numbered(6, "Choose an organisation or group from the dropdown.")
-    pdf.numbered(7, "Wait for the repository or project list to appear.")
-    pdf.numbered(8, "Optional: tick specific repositories or projects. Leave all unchecked to include the full org or group.")
-    pdf.numbered(9, "Click Create output and keep the browser tab open until Completed successfully.")
-
-    pdf.sub_title("Workflow B - Already cloned here")
-    pdf.numbered(1, "Select Already cloned here.")
-    pdf.numbered(2, "Folder holding full local clones: enter exactly /data/repos")
-    pdf.numbered(3, "Click Load repositories and wait for Loading to finish.")
-    pdf.numbered(4, "Optional: tick specific repositories. Leave all unchecked to include every repo.")
-    pdf.numbered(5, "Click Create output and keep the browser tab open until Completed successfully.")
+    pdf.body("Work down the page. The step you are on has a yellow outline, and finished steps show a tick.")
+    pdf.sub_title("1. Where are the repositories?")
+    pdf.body("Hosted platform is already selected. Leave it as it is.")
+    pdf.sub_title("2. Connect your account")
+    pdf.numbered(1, "Click the card for your platform: GitHub, GitLab or Bitbucket.")
+    pdf.numbered(2, "Paste your token into the token box.")
+    pdf.numbered(3, "GitHub and GitLab: click Check token and wait for the green line Token works.")
+    pdf.numbered(4, "Bitbucket: also type your Atlassian email if you use an API token.")
+    pdf.body(
+        "Using the tokens file from Step 3: leave the token box empty, click Use the tokens file "
+        "instead, type your token key, then click Check token."
+    )
+    pdf.body("Self-hosted GitLab: type its full address in GitLab host first, for example https://gitlab.example.com")
+    pdf.sub_title("3. Choose an organisation, group or workspace")
+    pdf.numbered(1, "GitHub and GitLab: click one of the organisations or groups in the list.")
+    pdf.numbered(
+        2,
+        "If the one you need is not listed, click Everything this token can access. "
+        "It lists every repository the token can reach, including direct invites.",
+    )
+    pdf.numbered(3, "Bitbucket: type the workspace name (the part after bitbucket.org/) and click Load repositories.")
+    pdf.sub_title("4. Repositories to include")
+    pdf.numbered(1, "Wait for the repository list to appear.")
+    pdf.numbered(2, "Tick the repositories you want. Use the search box to find them in a long list.")
+    pdf.numbered(3, "To include the whole organisation, group or workspace, leave every box unticked.")
+    pdf.body(
+        "The line under the list always says what will be analysed, for example 2 of 30 selected. "
+        "After Everything this token can access you must tick repositories, or tick "
+        "Analyse every accessible repository."
+    )
+    pdf.sub_title("5. Run options")
+    pdf.body(
+        "Leave these as they are for a first run. To continue a run that was interrupted, choose it "
+        "under Resume previous run."
+    )
+    pdf.sub_title("6. Start")
+    pdf.numbered(1, "Click Analyse codebases. The page moves down to the Analysis section.")
+    pdf.numbered(2, "Keep the browser tab open until the Analysis status shows Completed.")
 
     pdf.section_title("Step 6 - Collect your results")
+    pdf.body("The buttons are in the Analysis section at the bottom of the page.")
     pdf.bullet("Click Download summary for the spreadsheet.")
     pdf.bullet("Click Download archive zip for the full package.")
+    pdf.bullet("Both can also be downloaded while a run is still going; they then hold the repositories finished so far.")
     pdf.bullet("Files are also saved on your computer here:")
     pdf.body("Windows: codebase-profiler\\outputs\\raw-extracts")
     pdf.body("Mac: codebase-profiler/outputs/raw-extracts")
@@ -261,37 +256,28 @@ def build_pdf() -> None:
         "you downloaded, then open outputs, then raw-extracts."
     )
 
-    pdf.add_page()
     pdf.section_title("Step 7 - Common issues")
     pdf.bullet("Browser page does not open: confirm Docker Desktop is running. Try http://127.0.0.1:8766")
-    pdf.bullet("tokens error: the file must be named tokens and must be a file, not a folder.")
-    pdf.bullet("No organisations listed (Workflow A): check token value and token key spelling.")
-    pdf.bullet("No local repos found (Workflow B): check .env path and use /data/repos in the website.")
+    pdf.bullet("Check token shows a red message: the token is wrong, expired or missing a scope from Step 3.")
+    pdf.bullet("Token works but no organisations are listed: click Everything this token can access.")
+    pdf.bullet("Missing key in tokens file: the key typed in the website must match the file exactly.")
+    pdf.bullet("tokens file not found: it must be at secrets/tokens, be a file not a folder, and exist before Step 4.")
+    pdf.bullet("The run stopped or the computer restarted: choose it under Resume previous run and start again.")
+    pdf.bullet("Some repositories failed: timeouts and network errors are retried automatically at the end of the run.")
+    pdf.bullet("Anything else: click Download support logs and send that zip. It contains no tokens.")
     pdf.bullet("Command window says folder not found: run cd again with the correct full path.")
 
     pdf.section_title("Quick checklist")
-    pdf.sub_title("Everyone")
     for item in [
         "Docker Desktop is running",
         "I downloaded codebase-profiler and opened that folder in my command window",
+        "I have a read-only token with the scopes from Step 3",
         "I ran docker compose up --build",
         "I opened http://localhost:8766 in my browser",
-        "I clicked Create output and waited for Completed successfully",
+        "I chose my platform, pasted the token and clicked Check token",
+        "I chose an organisation, group or workspace and saw the repository list",
+        "I clicked Analyse codebases and waited for Completed",
         "I downloaded the summary and zip",
-    ]:
-        pdf.bullet(f"[ ] {item}")
-    pdf.sub_title("Workflow A only (hosted)")
-    for item in [
-        "I created the tokens file from tokens.example",
-        "I entered /app/tokens and the correct token key in the website",
-        "I loaded organisations/groups, chose one, and optionally picked projects from that group",
-    ]:
-        pdf.bullet(f"[ ] {item}")
-    pdf.sub_title("Workflow B only (offline)")
-    for item in [
-        "My repository folders are inside one parent folder on my computer",
-        "I created .env from .env.example with LOCAL_REPOS_DIR set to that parent folder",
-        "I entered /data/repos in the website and clicked Load repositories",
     ]:
         pdf.bullet(f"[ ] {item}")
 
